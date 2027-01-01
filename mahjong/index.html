@@ -1,0 +1,938 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>ひとり麻雀</title>
+<meta name="claude:search" content="ひとりで遊べる4人打ちリーチ麻雀ゲーム。CPU3人を相手に東風戦・半荘戦を打ち、役と点数は自動計算。待ち牌表示、おすすめ打牌、途中再開つき。通信なしで動く。深い赤の卓に象牙色の牌。Offline Japanese riichi mahjong game against computer players.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#3d0f1d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="apple-touch-icon" href="icon.png">
+<meta name="apple-mobile-web-app-title" content="ひとり麻雀">
+<style>
+:root{--mat:#571a2b;--deep:#3d0f1d;--line:#7d3447;--ink:#fff4e6;--soft:#e0b9b4;--tile:#fffaf0;--back:#eda72f;--go:#ffc94d;--goink:#3a1400;--sky:#8fd3e8}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;color-scheme:dark;background:var(--deep);color:var(--ink);font:16px/1.5 "Hiragino Sans","Yu Gothic UI","Noto Sans JP",sans-serif;overflow:hidden;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;padding:0}
+button:focus-visible,summary:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+h1,h2,h3,p{margin:0}
+[hidden]{display:none!important}
+.btn{min-height:46px;padding:0 18px;border-radius:10px;background:#7d3447;font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.btn.go{background:var(--go);color:var(--goink)}
+.btn:active{transform:translateY(1px)}
+
+/* 牌 */
+.t{display:block;flex:none;width:var(--w);height:calc(var(--w)*1.36);background:var(--tile);border-radius:calc(var(--w)*.13);box-shadow:0 calc(var(--w)*.09) 0 #cbb994,0 calc(var(--w)*.15) calc(var(--w)*.12) #0006}
+.t.b{background:var(--back);box-shadow:0 calc(var(--w)*.1) 0 #f7ecd6,0 calc(var(--w)*.15) calc(var(--w)*.12) #0006}
+.side{transform:rotate(-90deg);margin:0 calc(var(--w)*.19)}
+.row{display:flex;gap:1px}
+
+/* 卓 */
+#app{height:100%;display:grid;grid-template:auto minmax(0,1fr) auto/minmax(0,1fr);padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#bar{display:flex;align-items:center;gap:12px;padding:6px 12px;min-height:52px}
+#bar .dora{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--soft);--w:22px}
+#bar .info{margin-left:auto;font-size:13px;color:var(--soft);white-space:nowrap}
+#menu{width:44px;height:44px;border-radius:10px;background:#571a2b;display:grid;place-content:center;gap:4px}
+#menu i{display:block;width:18px;height:2px;background:var(--ink)}
+#felt{container-type:size;display:grid;place-items:center;background:var(--mat);border-block:1px solid var(--line)}
+#board{container-type:inline-size;position:relative;width:min(100cqw,100cqh);aspect-ratio:1;overflow:hidden}
+.seat{position:absolute;inset:0;transform:rotate(var(--r));pointer-events:none}
+.river{position:absolute;left:33.6cqw;top:67.4cqw;--w:5.2cqw;display:grid;gap:.45cqw}
+.river .row{gap:.3cqw;height:7.1cqw}
+.river .called{opacity:.28}.river .giri{filter:brightness(.84)}
+.river .last{outline:.6cqw solid var(--go);outline-offset:-.1cqw}
+.hand{position:absolute;left:11cqw;right:10cqw;bottom:1.4cqw;display:flex;align-items:flex-end;justify-content:center;gap:2cqw;--w:3.5cqw}
+.hand .melds{--w:4.1cqw}
+.melds{display:flex;gap:1.4cqw;align-items:flex-end}
+.seat.s0 .hand{justify-content:flex-end}.seat.s0 .melds{--w:5cqw}
+.plate{position:absolute;left:34cqw;width:32cqw;top:60cqw;height:6cqw;display:flex;align-items:center;justify-content:center;gap:1.4cqw;font-size:max(3.5cqw,13px);font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+.plate b{color:var(--soft)}.plate.oya b{color:#ff8d6b}
+.seat.on .plate{color:var(--go)}
+.stick{position:absolute;left:39cqw;width:22cqw;top:58.4cqw;height:1.5cqw;border-radius:1cqw;background:#fff radial-gradient(circle,#d4232f 0 .5cqw,#0000 .55cqw)}
+#mid{position:absolute;inset:34cqw;background:var(--deep);border:1px solid var(--line);border-radius:2cqw;display:grid;place-content:center;text-align:center}
+#mid b{font-size:max(4.6cqw,16px);line-height:1.15}#mid span{font-size:max(3.3cqw,13px);line-height:1.2;color:var(--soft)}
+.say{position:absolute;left:50%;top:80%;transform:translate(-50%,-50%) rotate(calc(-1*var(--r)));background:var(--ink);color:#6b0f22;font-weight:900;font-size:max(7cqw,26px);line-height:1;padding:.35em .6em;border-radius:.3em;white-space:nowrap;box-shadow:0 4px 18px #0008;animation:pop .18s ease-out;z-index:5}
+@keyframes pop{from{scale:.6;opacity:0}}
+
+/* 手元 */
+#me{padding:8px 8px 12px;display:grid;gap:8px;--n:14}
+#acts{min-height:48px;display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center}
+#acts .btn{--w:20px;padding:0 14px}
+#acts .ron{background:#e33a3f;color:#fff}
+#acts .pass{background:#0000;border:2px solid var(--soft)}
+#acts p{color:var(--soft);font-size:14px}
+#hand{display:flex;justify-content:center;align-items:flex-end;--w:min(46px,calc((100cqw - 16px - 8px - 13px)/var(--n)));gap:1px;padding-top:14px}
+#app{container-type:inline-size}
+#hand button{border-radius:5px;padding-top:6px;margin-top:-6px;transition:transform .1s}
+#hand button:disabled{cursor:default}
+#hand.pick button:disabled{opacity:.42}
+#hand button.lift{transform:translateY(-12px)}
+#hand button.drawn{margin-left:8px}
+#hand button.tip .t{outline:3px solid var(--sky);outline-offset:-1px}
+@media(hover:hover){#hand button:not(:disabled):hover{transform:translateY(-8px)}}
+#wait{display:flex;gap:6px;align-items:center;justify-content:center;min-height:34px;font-size:13px;color:var(--soft);--w:20px;flex-wrap:wrap}
+#wait em{font-style:normal;color:var(--go)}#wait span{display:flex;align-items:center;gap:3px}
+#tools{display:flex;gap:6px;justify-content:center}
+#tools button{min-height:40px;padding:0 14px;border-radius:20px;border:1px solid var(--line);font-size:13px;color:var(--soft)}
+#tools [aria-pressed=true]{background:var(--sky);border-color:var(--sky);color:#0d2b35;font-weight:700}
+@media(orientation:landscape) and (max-height:560px){
+  #app{grid-template:auto minmax(0,1fr)/min(56cqw,calc(100cqh - 0px)) minmax(0,1fr);container-type:size}
+  #app{grid-template-columns:min(52vw,100vh) minmax(0,1fr)}
+  #felt{grid-row:1/3;border:0;border-right:1px solid var(--line)}#bar{grid-column:2;grid-row:1}
+  #me{grid-column:2;align-content:end;container-type:inline-size}
+  #hand{--w:min(46px,calc((100cqw - 16px - 8px - 13px)/var(--n)))}
+}
+
+/* 画面・ダイアログ */
+.page{position:fixed;inset:0;overflow:auto;background:var(--mat);z-index:10;display:grid}
+#home{grid-template-rows:minmax(200px,1fr) auto}
+#art{overflow:hidden;position:relative;background:var(--deep)}
+#art svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+#home .in{width:100%;max-width:560px;margin:auto;padding:22px 20px max(24px,env(safe-area-inset-bottom));display:grid;gap:16px}
+h1{font:800 46px/1.05 "Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--deep);border-radius:12px;padding:4px}
+.seg button{min-height:44px;border-radius:9px;color:var(--soft)}
+.seg [aria-pressed=true]{background:var(--ink);color:#571a2b;font-weight:700}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.fine{font-size:14px;color:var(--soft)}
+@media(orientation:landscape) and (max-height:560px){#home{grid-template:100%/1fr 1fr}#home .in{gap:10px;padding-block:12px}h1{font-size:34px}}
+.veil{position:fixed;inset:0;background:#1c040bb8;z-index:20;display:grid;place-items:center;padding:12px;overflow:auto}
+.card{width:100%;max-width:600px;background:#fff6e9;color:#35121b;border-radius:16px;padding:20px;display:grid;gap:14px;max-height:100%;overflow:auto;--w:min(36px,calc((100vw - 64px - 22px)/14.4))}
+.card h2{font:800 30px/1.1 "Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif}
+.card h3{font-size:16px}
+.card .fine{color:#7b4c55}
+.card .btn{background:#eed9c8}.card .btn.go{background:#b3223a;color:#fff}
+.card .seg{background:#eed9c8}.card .seg button{color:#7b4c55}.card .seg [aria-pressed=true]{background:#571a2b;color:#fff}
+.won{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:flex-end}.won .melds{gap:6px}
+.won .row{gap:1px}
+.yaku{list-style:none;margin:0;padding:0;columns:2 180px;column-gap:28px}
+.yaku li{display:flex;justify-content:space-between;border-bottom:1px solid #e3cbb8;padding:4px 0;break-inside:avoid}
+.total{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.total b{font-size:36px;line-height:1;color:#b3223a;font-variant-numeric:tabular-nums}
+.dor{display:flex;gap:16px;font-size:14px;flex-wrap:wrap;--w:24px}.dor span{display:flex;gap:4px;align-items:center}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+td,th{padding:7px 4px;border-bottom:1px solid #e3cbb8;text-align:right}td:first-child,th:first-child{text-align:left}
+tr.you{font-weight:700}.up{color:#0c6b83}.dn{color:#b3223a}
+.opt{display:grid;grid-template-columns:1fr minmax(0,210px);gap:10px;align-items:center}
+details{border-top:1px solid #e3cbb8;padding-top:10px}summary{font-weight:700;min-height:32px;cursor:pointer}
+dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:14px}dt{font-weight:700}dd{margin:0;color:#7b4c55}
+@media(max-width:420px){dl{grid-template-columns:1fr;gap:0}dd{margin-bottom:8px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs id="defs"></defs></svg>
+
+<div id="app" hidden>
+  <header id="bar">
+    <button id="menu" aria-label="メニュー"><i></i><i></i><i></i></button>
+    <div class="dora">ドラ表示 <span id="dora" class="row"></span></div>
+    <div class="info" id="info"></div>
+  </header>
+  <main id="felt"><div id="board"><div id="mid"></div><div id="seats"></div></div></main>
+  <section id="me" aria-label="あなたの手牌">
+    <div id="acts" aria-live="polite"></div>
+    <div id="wait"></div>
+    <div id="hand"></div>
+    <div id="tools">
+      <button id="tNaki" aria-pressed="false">鳴きなし</button>
+      <button id="tTip" aria-pressed="false">おすすめ表示</button>
+    </div>
+  </section>
+</div>
+
+<div id="home" class="page">
+  <div id="art"></div>
+  <div class="in">
+    <div><h1>ひとり麻雀</h1><p class="fine">CPU3人と打つ4人麻雀。通信なしで遊べます。</p></div>
+    <button id="resume" class="btn go" hidden></button>
+    <div class="seg" id="sLen"></div>
+    <div class="seg" id="sLv"></div>
+    <div class="two"><button id="start" class="btn go">対局開始</button><button id="help" class="btn">役とルール</button></div>
+    <p class="fine" id="stats"></p>
+  </div>
+</div>
+<div id="veil" class="veil" hidden><div class="card" id="card" role="dialog" aria-modal="true" tabindex="-1"></div></div>
+
+<script id="engine">
+// 麻雀エンジン（DOM 非依存）。牌 ID は 0-135、種類 k = id>>2。
+// k: 0-8 萬子 / 9-17 筒子 / 18-26 索子 / 27-30 東南西北 / 31-33 白發中。赤5は ID 16, 52, 88。
+const MJ = (() => {
+  const RED = new Set([16, 52, 88]);
+  const kd = id => id >> 2;
+  const isYao = k => k >= 27 || k % 9 === 0 || k % 9 === 8;
+  const doraOf = k => k < 27 ? (k % 9 === 8 ? k - 8 : k + 1) : k < 31 ? (k === 30 ? 27 : k + 1) : (k === 33 ? 31 : k + 1);
+  const countOf = ids => { const c = new Array(34).fill(0); for (const i of ids) c[i >> 2]++; return c; };
+  const uniq = a => [...new Set(a)];
+  const NAMES = [...'一二三四五六七八九'].map(x => x + '萬').concat([...'一二三四五六七八九'].map(x => x + '筒'), [...'一二三四五六七八九'].map(x => x + '索'), [...'東南西北白發中']);
+
+  function rng(seed) { // mulberry32
+    let a = seed >>> 0;
+    return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  }
+
+  // ---------- 向聴数 ----------
+  // 色ごとに [雀頭p * 5 + 面子m] → 最大塔子数 の表を作ってメモ化し、4色を合成する
+  const memo = new Map();
+  function suit(c, off, n) {
+    let key = n === 7 ? 1 : 0;
+    for (let i = 0; i < n; i++) key = key * 5 + c[off + i];
+    const hit = memo.get(key + (n === 7 ? 1e8 : 0));
+    if (hit) return hit;
+    const a = c.slice(off, off + n), out = new Int8Array(10).fill(-1), seq = n === 9;
+    (function rec(i, p, m, t) {
+      while (i < n && !a[i]) i++;
+      if (i >= n) { const x = p * 5 + m; if (t > out[x]) out[x] = t; return; }
+      if (a[i] >= 3 && m < 4) { a[i] -= 3; rec(i, p, m + 1, t); a[i] += 3; }
+      if (seq && i < 7 && a[i + 1] && a[i + 2] && m < 4) { a[i]--; a[i + 1]--; a[i + 2]--; rec(i, p, m + 1, t); a[i]++; a[i + 1]++; a[i + 2]++; }
+      if (a[i] >= 2) {
+        a[i] -= 2;
+        if (!p) rec(i, 1, m, t);
+        if (t < 4) rec(i, p, m, t + 1);
+        a[i] += 2;
+      }
+      if (seq && t < 4) {
+        if (i < 8 && a[i + 1]) { a[i]--; a[i + 1]--; rec(i, p, m, t + 1); a[i]++; a[i + 1]++; }
+        if (i < 7 && a[i + 2]) { a[i]--; a[i + 2]--; rec(i, p, m, t + 1); a[i]++; a[i + 2]++; }
+      }
+      a[i]--; rec(i, p, m, t); a[i]++;
+    })(0, 0, 0, 0);
+    memo.set(key + (n === 7 ? 1e8 : 0), out);
+    return out;
+  }
+  function shantenReg(c, called) {
+    let dp = new Int8Array(10).fill(-1); dp[0] = 0;
+    for (const [off, n] of [[0, 9], [9, 9], [18, 9], [27, 7]]) {
+      const s = suit(c, off, n), nx = new Int8Array(10).fill(-1);
+      for (let x = 0; x < 10; x++) if (dp[x] >= 0) for (let y = 0; y < 10; y++) if (s[y] >= 0) {
+        const p = (x > 4) + (y > 4), m = x % 5 + y % 5;
+        if (p > 1 || m > 4) continue;
+        const z = p * 5 + m, t = dp[x] + s[y];
+        if (t > nx[z]) nx[z] = t;
+      }
+      dp = nx;
+    }
+    let best = 8;
+    for (let x = 0; x < 10; x++) if (dp[x] >= 0) {
+      const m = x % 5 + called;
+      if (m > 4) continue;
+      best = Math.min(best, 8 - 2 * m - Math.min(dp[x], 4 - m) - (x > 4));
+    }
+    return best;
+  }
+  function shanten(c, called = 0) {
+    let s = shantenReg(c, called);
+    if (!called) {
+      let pairs = 0, kinds = 0, yk = 0, yp = 0;
+      for (let k = 0; k < 34; k++) if (c[k]) {
+        kinds++; if (c[k] > 1) pairs++;
+        if (isYao(k)) { yk++; if (c[k] > 1) yp = 1; }
+      }
+      s = Math.min(s, 6 - pairs + Math.max(0, 7 - kinds), 13 - yk - yp);
+    }
+    return s;
+  }
+  // 13枚形(3n+1)の待ち。自分で4枚使い切っている牌は待ちに数えない
+  function waits(c, melds = []) {
+    if (shanten(c, melds.length) !== 0) return [];
+    const own = c.slice(); for (const m of melds) for (const t of m.tiles) own[t >> 2]++;
+    const r = [];
+    for (let k = 0; k < 34; k++) if (own[k] < 4) { c[k]++; if (shanten(c, melds.length) < 0) r.push(k); c[k]--; }
+    return r;
+  }
+
+  // ---------- 和了の評価 ----------
+  function decompose(c) {
+    const out = [], a = c.slice();
+    for (let h = 0; h < 34; h++) if (a[h] >= 2) {
+      a[h] -= 2;
+      (function rec(i, sets) {
+        while (i < 34 && !a[i]) i++;
+        if (i === 34) { out.push({ head: h, sets: sets.slice() }); return; }
+        if (a[i] >= 3) { a[i] -= 3; sets.push({ t: 'k', k: i }); rec(i, sets); sets.pop(); a[i] += 3; }
+        if (i < 27 && i % 9 < 7 && a[i + 1] && a[i + 2]) {
+          a[i]--; a[i + 1]--; a[i + 2]--; sets.push({ t: 's', k: i }); rec(i, sets); sets.pop(); a[i]++; a[i + 1]++; a[i + 2]++;
+        }
+      })(0, []);
+      a[h] += 2;
+    }
+    return out;
+  }
+  const GREEN = new Set([19, 20, 21, 23, 25, 32]);
+
+  // o: {conc(和了牌込み), melds, win, tsumo, seat(風 27-30), round(風), riichi 0/1/2, ippatsu, last, rinshan, chankan, first, dora:[k], ura:[k]}
+  function evalWin(o) {
+    const { conc, melds, tsumo, seat, round } = o, w = o.win >> 2;
+    const c = countOf(conc), closed = melds.every(m => m.type === 'ankan');
+    const all = conc.concat(...melds.map(m => m.tiles)), ac = countOf(all);
+    const kinds = ac.map((n, k) => n ? k : -1).filter(k => k >= 0);
+    const suits = new Set(kinds.filter(k => k < 27).map(k => k / 9 | 0)), honor = kinds.some(k => k >= 27);
+    const bonus = [];
+    const nd = o.dora.reduce((s, k) => s + ac[k], 0), nr = all.filter(i => RED.has(i)).length, nu = o.riichi ? (o.ura || []).reduce((s, k) => s + ac[k], 0) : 0;
+    if (nd) bonus.push(['ドラ', nd]); if (nr) bonus.push(['赤ドラ', nr]); if (nu) bonus.push(['裏ドラ', nu]);
+    const sit = [];
+    if (o.riichi) sit.push(o.riichi === 2 ? ['ダブル立直', 2] : ['立直', 1]);
+    if (o.riichi && o.ippatsu) sit.push(['一発', 1]);
+    if (closed && tsumo) sit.push(['門前清自摸和', 1]);
+    if (o.rinshan) sit.push(['嶺上開花', 1]);
+    if (o.chankan) sit.push(['槍槓', 1]);
+    if (o.last && !o.rinshan) sit.push([tsumo ? '海底摸月' : '河底撈魚', 1]);
+    const ymSit = o.first && tsumo ? [[seat === 27 ? '天和' : '地和', 1]] : [];
+    const flush = [];
+    if (suits.size === 1) flush.push(honor ? ['混一色', closed ? 3 : 2] : ['清一色', closed ? 6 : 5]);
+    const ymAll = [];
+    if (!suits.size) ymAll.push(['字一色', 1]);
+    if (kinds.every(k => GREEN.has(k))) ymAll.push(['緑一色', 1]);
+    if (kinds.every(k => k < 27 && isYao(k))) ymAll.push(['清老頭', 1]);
+    const tan = kinds.every(k => !isYao(k)), rou = kinds.every(isYao);
+    const cands = [];
+    const add = (yaku, fu, ym) => {
+      if (ym.length) cands.push(points({ yaku: ym, yakuman: ym.length, han: 0, fu: 0 }, seat === 27, tsumo));
+      else if (yaku.length) { const y = yaku.concat(bonus); cands.push(points({ yaku: y, yakuman: 0, han: y.reduce((s, x) => s + x[1], 0), fu }, seat === 27, tsumo)); }
+    };
+    if (!melds.length) {
+      if (kinds.length === 13 && rou) add([], 0, ymSit.concat([['国士無双', 1]]));
+      if (kinds.length === 7 && kinds.every(k => c[k] === 2)) {
+        const y = sit.concat([['七対子', 2]], flush); if (tan) y.push(['断幺九', 1]); if (rou) y.push(['混老頭', 2]);
+        add(y, 25, ymSit.concat(ymAll));
+      }
+    }
+    const called = melds.map(m => ({ t: m.type === 'chi' ? 's' : 'k', k: m.kind, kan: m.type.endsWith('kan'), open: m.type !== 'ankan' }));
+    for (const d of decompose(c)) {
+      if (d.sets.length + called.length !== 4) continue;
+      const spots = d.head === w ? [-1] : [];
+      d.sets.forEach((s, i) => { if (s.t === 'k' ? s.k === w : w >= s.k && w <= s.k + 2) spots.push(i); });
+      for (const sp of spots) {
+        const sets = d.sets.map((s, i) => ({ ...s, open: false, ron: !tsumo && i === sp && s.t === 'k' })).concat(called);
+        let wait = 'tanki';
+        if (sp >= 0) { const s = d.sets[sp]; wait = s.t === 'k' ? 'shanpon' : w === s.k + 1 ? 'kanchan' : (w === s.k && s.k % 9 === 6) || (w === s.k + 2 && s.k % 9 === 0) ? 'penchan' : 'ryanmen'; }
+        const trip = sets.filter(s => s.t === 'k'), seqs = sets.filter(s => s.t === 's');
+        const isVal = k => (k >= 31) + (k === seat) + (k === round);
+        const anko = trip.filter(s => !s.open && !s.ron).length, kans = trip.filter(s => s.kan).length;
+        const tk = new Set(trip.map(s => s.k));
+        const y = sit.slice(), ym = ymSit.concat(ymAll);
+        // 役満
+        if (anko === 4) ym.push(['四暗刻', 1]);
+        if (kans === 4) ym.push(['四槓子', 1]);
+        const dg = [31, 32, 33].filter(k => tk.has(k)).length, wd = [27, 28, 29, 30].filter(k => tk.has(k)).length;
+        if (dg === 3) ym.push(['大三元', 1]);
+        if (wd === 4) ym.push(['大四喜', 1]); else if (wd === 3 && d.head >= 27 && d.head <= 30) ym.push(['小四喜', 1]);
+        if (!melds.length && suits.size === 1 && !honor) { const b = kinds[0] - kinds[0] % 9; if ([3, 1, 1, 1, 1, 1, 1, 1, 3].every((n, i) => c[b + i] >= n)) ym.push(['九蓮宝燈', 1]); }
+        // 通常役
+        const pinfu = closed && seqs.length === 4 && !isVal(d.head) && wait === 'ryanmen';
+        if (pinfu) y.push(['平和', 1]);
+        if (tan) y.push(['断幺九', 1]);
+        for (const [k, n] of [[31, '白'], [32, '發'], [33, '中']]) if (tk.has(k)) y.push(['役牌 ' + n, 1]);
+        if (tk.has(round)) y.push(['場風 ' + NAMES[round], 1]);
+        if (tk.has(seat)) y.push(['自風 ' + NAMES[seat], 1]);
+        const sc = {}; seqs.forEach(s => sc[s.k] = (sc[s.k] || 0) + 1);
+        if (closed) { const pp = Object.values(sc).reduce((a, n) => a + (n >> 1), 0); if (pp === 2) y.push(['二盃口', 3]); else if (pp === 1) y.push(['一盃口', 1]); }
+        for (let i = 0; i < 9; i++) {
+          if (sc[i] && sc[i + 9] && sc[i + 18]) { y.push(['三色同順', closed ? 2 : 1]); break; }
+        }
+        for (let i = 0; i < 9; i++) if (tk.has(i) && tk.has(i + 9) && tk.has(i + 18)) y.push(['三色同刻', 2]);
+        for (const b of [0, 9, 18]) if (sc[b] && sc[b + 3] && sc[b + 6]) y.push(['一気通貫', closed ? 2 : 1]);
+        const yaoSet = s => s.t === 'k' ? isYao(s.k) : s.k % 9 === 0 || s.k % 9 === 6;
+        if (rou) y.push(['混老頭', 2]);
+        else if (seqs.length && isYao(d.head) && sets.every(yaoSet)) y.push(honor ? ['混全帯幺九', closed ? 2 : 1] : ['純全帯幺九', closed ? 3 : 2]);
+        if (trip.length === 4) y.push(['対々和', 2]);
+        if (anko === 3) y.push(['三暗刻', 2]);
+        if (kans === 3) y.push(['三槓子', 2]);
+        if (dg === 2 && d.head >= 31) y.push(['小三元', 2]);
+        y.push(...flush);
+        // 符
+        let fu = 20;
+        if (pinfu) fu = tsumo ? 20 : 30;
+        else {
+          if (closed && !tsumo) fu += 10;
+          if (tsumo) fu += 2;
+          if (wait !== 'ryanmen' && wait !== 'shanpon') fu += 2;
+          fu += 2 * isVal(d.head);
+          for (const s of trip) fu += 2 * (isYao(s.k) ? 2 : 1) * (s.open || s.ron ? 1 : 2) * (s.kan ? 4 : 1);
+          if (fu === 20) fu = 30;
+          fu = Math.ceil(fu / 10) * 10;
+        }
+        add(y, fu, ym);
+      }
+    }
+    return cands.sort((a, b) => b.base - a.base || b.han - a.han || b.fu - a.fu)[0] || null;
+  }
+  function points(r, dealer, tsumo) {
+    const { han, fu } = r, up = x => Math.ceil(x / 100) * 100;
+    let b, name = '';
+    if (r.yakuman) { b = 8000 * r.yakuman; name = r.yakuman > 1 ? ['', '', '二', '三', '四', '五', '六'][r.yakuman] + '倍役満' : '役満'; }
+    else if (han >= 13) { b = 8000; name = '数え役満'; }
+    else if (han >= 11) { b = 6000; name = '三倍満'; }
+    else if (han >= 8) { b = 4000; name = '倍満'; }
+    else if (han >= 6) { b = 3000; name = '跳満'; }
+    else { b = fu * 2 ** (2 + han); if (han >= 5 || b >= 2000) { b = 2000; name = '満貫'; } }
+    r.base = b; r.name = name;
+    if (!tsumo) { r.ron = up(b * (dealer ? 6 : 4)); r.total = r.ron; }
+    else { r.payD = up(b * 2); r.payC = dealer ? up(b * 2) : up(b); r.total = dealer ? r.payC * 3 : r.payD + r.payC * 2; }
+    return r;
+  }
+
+  // ---------- 対局進行 ----------
+  const LEN = { east: 4, half: 8 };
+  class Game {
+    // agents[s](game, seat, opts) → action（Promise 可）, on(event, data) → Promise 可
+    constructor({ agents, on, length = 'east', start = 0, scores, round = 0, honba = 0, sticks = 0 }) {
+      Object.assign(this, { agents, on: on || (() => { }), length, start, round, honba, sticks });
+      this.scores = scores ? scores.slice() : [25000, 25000, 25000, 25000];
+      this.P = [];
+    }
+    get dealer() { return (this.start + this.round) % 4; }
+    get roundWind() { return 27 + (this.round >> 2); }
+    wind(s) { return 27 + (s - this.dealer + 4) % 4; }
+    get indicators() { return this.dead.filter((_, i) => i >= 4 && i % 2 === 0 && i < 4 + 2 * this.nd); }
+    get uraInd() { return this.dead.filter((_, i) => i >= 5 && i % 2 === 1 && i < 4 + 2 * this.nd); }
+    get doraKinds() { return this.indicators.map(i => doraOf(i >> 2)); }
+    snapshot() { return { length: this.length, start: this.start, round: this.round, honba: this.honba, sticks: this.sticks, scores: this.scores.slice() }; }
+
+    // 自分(s)から見えている牌の枚数
+    visible(s) {
+      const v = countOf(this.P[s].hand.concat(this.indicators));
+      for (const p of this.P) { for (const m of p.melds) for (const t of m.tiles) v[t >> 2]++; for (const r of p.river) if (!r.called) v[r.id >> 2]++; }
+      return v;
+    }
+    waitsOf(s, without) {
+      const p = this.P[s]; return waits(countOf(without == null ? p.hand : p.hand.filter(i => i !== without)), p.melds);
+    }
+    isFuriten(s, ws = this.waitsOf(s)) {
+      const p = this.P[s]; return p.tempFuriten || p.riichiFuriten || p.river.some(r => ws.includes(r.id >> 2));
+    }
+    judge(s, id, tsumo, ex = {}) {
+      const p = this.P[s], conc = tsumo ? p.hand : p.hand.concat(id);
+      if (shanten(countOf(conc), p.melds.length) >= 0) return null;
+      return evalWin({ conc, melds: p.melds, win: id, tsumo, seat: this.wind(s), round: this.roundWind, riichi: p.riichi, ippatsu: p.ippatsu,
+        last: !this.live.length, first: tsumo && !p.river.length && !this.calls, dora: this.doraKinds, ura: this.uraInd.map(i => doraOf(i >> 2)), ...ex });
+    }
+    turnOptions(s, mode, kuikae) {
+      const p = this.P[s], o = { type: 'turn', mode, tsumo: false, riichi: [], ankan: [], kakan: [], kyuushu: false, discards: [] };
+      if (mode === 'call') { o.discards = p.hand.filter(i => !kuikae.includes(i >> 2)); return o; }
+      const c = countOf(p.hand), closed = p.melds.every(m => m.type === 'ankan');
+      o.tsumo = !!this.judge(s, p.drawn, true, { rinshan: mode === 'rinshan' });
+      o.discards = p.riichi ? [p.drawn] : p.hand.slice();
+      if (!p.river.length && !this.calls && c.filter((n, k) => n && isYao(k)).length >= 9) o.kyuushu = true;
+      if (!p.riichi && closed && this.scores[s] >= 1000 && this.live.length >= 4 && shanten(c, p.melds.length) <= 0)
+        o.riichi = p.hand.filter(i => this.waitsOf(s, i).length);
+      if (this.live.length && this.kans < 4) {
+        for (let k = 0; k < 34; k++) if (c[k] === 4) {
+          if (p.riichi) { // 立直後の暗槓は、ツモった牌で待ちが変わらないときだけ
+            if (k !== p.drawn >> 2) continue;
+            const before = this.waitsOf(s, p.drawn).join(), rest = p.hand.filter(i => i >> 2 !== k);
+            if (waits(countOf(rest), p.melds.concat({ tiles: [0, 1, 2, 3].map(i => k * 4 + i) })).join() !== before) continue;
+          }
+          o.ankan.push(k);
+        }
+        if (!p.riichi) for (const m of p.melds) if (m.type === 'pon') { const i = p.hand.find(i => i >> 2 === m.kind); if (i != null) o.kakan.push(i); }
+      }
+      return o;
+    }
+    reactOptions(s, from, id) {
+      const p = this.P[s], k = id >> 2, o = { type: 'react', from, id, ron: false, pon: null, minkan: null, chi: [] };
+      const c = countOf(p.hand); c[k]++;
+      if (shanten(c, p.melds.length) < 0) { o.agari = true; o.ron = !this.isFuriten(s) && !!this.judge(s, id, false); }
+      if (!p.riichi && this.live.length) {
+        const same = p.hand.filter(i => i >> 2 === k).sort((a, b) => RED.has(b) - RED.has(a));
+        if (same.length >= 2) o.pon = same.slice(0, 2);
+        if (same.length === 3 && this.kans < 4) o.minkan = same;
+        if (s === (from + 1) % 4 && k < 27) {
+          const get = q => p.hand.filter(i => i >> 2 === q).sort((a, b) => RED.has(b) - RED.has(a))[0];
+          for (const [a, b] of [[-2, -1], [-1, 1], [1, 2]]) {
+            const x = k + a, y = k + b;
+            if (x < 0 || y > 26 || (x / 9 | 0) !== (k / 9 | 0) || (y / 9 | 0) !== (k / 9 | 0)) continue;
+            const t = [get(x), get(y)];
+            if (t[0] == null || t[1] == null) continue;
+            const ban = this.kuikae('chi', k, t);
+            if (p.hand.some(i => !t.includes(i) && !ban.includes(i >> 2))) o.chi.push(t);
+          }
+        }
+      }
+      o.any = o.ron || o.pon || o.minkan || o.chi.length > 0;
+      return o;
+    }
+    kuikae(type, k, t) {
+      const r = [k]; if (type !== 'chi') return r;
+      const [a, b] = t.map(kd).sort((x, y) => x - y);
+      if (b === a + 1) { if (k === b + 1 && a % 9 > 0) r.push(a - 1); if (k === a - 1 && b % 9 < 8) r.push(b + 1); }
+      return r;
+    }
+    sort(s) { this.P[s].hand.sort((a, b) => a - b); }
+
+    async playHand(seed) {
+      const R = this.rand = rng(seed), w = Array.from({ length: 136 }, (_, i) => i);
+      for (let i = 135; i > 0; i--) { const j = Math.floor(R() * (i + 1));[w[i], w[j]] = [w[j], w[i]]; }
+      this.dead = w.slice(0, 14); this.live = w.slice(14); this.nd = 1; this.pend = 0; this.rin = 0; this.kans = 0; this.calls = 0;
+      this.P = [0, 1, 2, 3].map(() => ({ hand: [], melds: [], river: [], riichi: 0, ippatsu: false, tempFuriten: false, riichiFuriten: false, drawn: null, safe: new Set() }));
+      for (let s = 0; s < 4; s++) { this.P[s].hand = this.live.splice(0, 13); this.sort(s); }
+      let cur = this.dealer, mode = 'draw', kuikae = [];
+      this.turn = cur;
+      await this.on('deal');
+      for (; ;) {
+        const p = this.P[cur]; this.turn = cur;
+        if (mode !== 'call') {
+          if (mode === 'draw' && !this.live.length) return this.exhaust();
+          p.drawn = mode === 'draw' ? this.live.shift() : this.dead[this.rin++];
+          if (mode === 'rinshan') this.live.pop();
+          p.hand.push(p.drawn); p.tempFuriten = false;
+          await this.on('draw', { s: cur });
+        }
+        const o = this.turnOptions(cur, mode, kuikae);
+        let act = p.riichi && !o.tsumo && !o.ankan.length ? { a: 'discard', id: p.drawn } : await this.agents[cur](this, cur, o);
+        if (act.a === 'tsumo') return this.win([cur], cur, p.drawn, { rinshan: mode === 'rinshan' });
+        if (act.a === 'kyuushu') return { type: 'abort', name: '九種九牌', delta: [0, 0, 0, 0], who: cur };
+        if (act.a === 'ankan' || act.a === 'kakan') {
+          if (this.pend) { this.nd += this.pend; this.pend = 0; }
+          if (act.a === 'ankan') {
+            const t = p.hand.filter(i => i >> 2 === act.k);
+            p.hand = p.hand.filter(i => i >> 2 !== act.k);
+            p.melds.push({ type: 'ankan', kind: act.k, tiles: t, from: cur }); this.nd++;
+          } else {
+            const m = p.melds.find(m => m.type === 'pon' && m.kind === act.id >> 2);
+            p.hand = p.hand.filter(i => i !== act.id); m.type = 'kakan'; m.tiles.push(act.id); m.added = act.id; this.pend++;
+          }
+          this.sort(cur); p.drawn = null;
+          await this.on('call', { s: cur, type: 'kan' });
+          if (act.a === 'kakan') {
+            const wins = [];
+            for (let d = 1; d < 4; d++) {
+              const s = (cur + d) % 4, q = this.P[s], ws = this.waitsOf(s);
+              if (!ws.includes(act.id >> 2)) continue;
+              const ok = !this.isFuriten(s, ws) && this.judge(s, act.id, false, { chankan: true });
+              const ans = ok && await this.agents[s](this, s, { type: 'react', from: cur, id: act.id, ron: true, chankan: true, chi: [], any: true });
+              if (ans && ans.a === 'ron') wins.push(s); else { q.tempFuriten = true; if (q.riichi) q.riichiFuriten = true; }
+            }
+            if (wins.length) return this.win(wins, cur, act.id, { chankan: true });
+          }
+          this.kans++; this.calls++; this.P.forEach(q => q.ippatsu = false);
+          mode = 'rinshan'; continue;
+        }
+        // 打牌
+        const id = act.id, k = id >> 2;
+        const giri = id === p.drawn;
+        p.hand = p.hand.filter(i => i !== id); this.sort(cur); p.drawn = null; p.ippatsu = false;
+        if (act.riichi) { p.riichi = !p.river.length && !this.calls ? 2 : 1; p.ippatsu = true; }
+        p.river.push({ id, giri, riichi: !!act.riichi, called: false }); p.safe.add(k);
+        if (this.pend) { this.nd += this.pend; this.pend = 0; }
+        await this.on(act.riichi ? 'riichi' : 'discard', { s: cur, id });
+        // 他家の反応。CPU を先に聞き、人間(seat 0)には必要なときだけ聞く
+        const opts = {}, ans = {};
+        for (let d = 1; d < 4; d++) { const s = (cur + d) % 4; opts[s] = this.reactOptions(s, cur, id); }
+        const order = Object.keys(opts).map(Number).sort((a, b) => (a === 0) - (b === 0));
+        for (const s of order) {
+          const x = opts[s]; if (!x.any) continue;
+          const vals = Object.values(ans).filter(Boolean).map(v => v.a);
+          if (vals.includes('ron')) { if (!x.ron) continue; x.pon = x.minkan = null; x.chi = []; }
+          else if (vals.includes('pon') && !x.ron) { if (!x.pon) continue; }
+          ans[s] = await this.agents[s](this, s, x);
+        }
+        const by = a => [1, 2, 3].map(d => (cur + d) % 4).filter(s => ans[s] && ans[s].a === a);
+        const rons = by('ron');
+        for (const s in opts) if (opts[s].agari && !rons.includes(+s)) { this.P[s].tempFuriten = true; if (this.P[s].riichi) this.P[s].riichiFuriten = true; }
+        if (rons.length) return this.win(rons, cur, id);
+        this.P.forEach(q => { if (q.riichi) q.safe.add(k); });
+        if (act.riichi) { this.scores[cur] -= 1000; this.sticks++; await this.on('stick', { s: cur }); }
+        const caller = by('pon').concat(by('minkan'), by('chi'))[0];
+        if (caller != null) {
+          const q = this.P[caller], a = ans[caller], tiles = a.tiles.concat(id).sort((x, y) => x - y);
+          q.hand = q.hand.filter(i => !a.tiles.includes(i));
+          q.melds.push({ type: a.a, kind: tiles[0] >> 2, tiles, from: cur, got: id });
+          p.river[p.river.length - 1].called = true; this.calls++; this.P.forEach(x => x.ippatsu = false);
+          cur = caller; this.turn = cur;
+          await this.on('call', { s: cur, type: a.a });
+          if (a.a === 'minkan') { this.kans++; this.pend++; mode = 'rinshan'; }
+          else { mode = 'call'; kuikae = this.kuikae(a.a, k, a.tiles); }
+        } else { cur = (cur + 1) % 4; mode = 'draw'; }
+      }
+    }
+    win(seats, from, id, ex) {
+      const tsumo = seats[0] === from, delta = [0, 0, 0, 0];
+      const wins = seats.map((s, n) => {
+        const res = this.judge(s, id, tsumo, ex), h = n ? 0 : this.honba;
+        if (tsumo) for (let t = 0; t < 4; t++) { if (t === s) continue; const v = (t === this.dealer ? res.payD : res.payC) + h * 100; delta[t] -= v; delta[s] += v; }
+        else { const v = res.ron + h * 300; delta[from] -= v; delta[s] += v; }
+        return { s, res, id, hand: this.P[s].hand.filter(i => i !== id), melds: this.P[s].melds, riichi: this.P[s].riichi };
+      });
+      delta[seats[0]] += this.sticks * 1000; this.sticks = 0;
+      return { type: tsumo ? 'tsumo' : 'ron', wins, from, delta };
+    }
+    exhaust() {
+      const delta = [0, 0, 0, 0], tenpai = [0, 1, 2, 3].filter(s => this.waitsOf(s).length);
+      const nag = [0, 1, 2, 3].filter(s => this.P[s].river.length && this.P[s].river.every(r => isYao(r.id >> 2) && !r.called));
+      for (const s of nag) for (let t = 0; t < 4; t++) if (t !== s) { const v = s === this.dealer || t === this.dealer ? 4000 : 2000; delta[t] -= v; delta[s] += v; }
+      const n = tenpai.length;
+      if (!nag.length && n && n < 4) for (let s = 0; s < 4; s++) delta[s] = tenpai.includes(s) ? 3000 / n : -3000 / (4 - n);
+      return { type: 'draw', name: nag.length ? '流し満貫' : '流局', delta, tenpai, nagashi: nag };
+    }
+    // 結果を反映し、対局終了なら true
+    settle(r) {
+      r.delta.forEach((d, s) => this.scores[s] += d);
+      const dl = this.dealer, lastRound = this.round === LEN[this.length] - 1;
+      const stay = r.type === 'abort' || (r.type === 'draw' ? r.tenpai.includes(dl) : r.wins.some(w => w.s === dl));
+      const end = this.scores.some(x => x < 0) || (lastRound && r.type !== 'abort' && (!stay || (this.rank()[0] === dl && this.scores[dl] >= 30000)));
+      if (stay || r.type === 'draw') this.honba++; else this.honba = 0;
+      if (!stay) this.round++;
+      if (end && this.sticks) { this.scores[this.rank()[0]] += this.sticks * 1000; this.sticks = 0; }
+      return end;
+    }
+    rank() { return [0, 1, 2, 3].sort((a, b) => this.scores[b] - this.scores[a] || (a - this.start + 4) % 4 - (b - this.start + 4) % 4); }
+    final() { return this.rank().map((s, i) => ({ s, score: this.scores[s], pt: (this.scores[s] - 30000) / 1000 + [40, 10, -10, -20][i] })); }
+  }
+
+  // ---------- CPU ----------
+  // 公開情報（自分の手・河・副露・ドラ表示牌）だけで判断する
+  const isVal = (g, s, k) => k >= 31 || k === g.wind(s) || k === g.roundWind;
+  function danger(g, o, k, v) {
+    const p = g.P[o]; if (p.safe.has(k)) return 0;
+    if (k >= 27) return v[k] >= 4 ? 0 : v[k] === 3 ? 1 : v[k] === 2 ? 4 : 7;
+    const n = k % 9, lo = n < 3 || p.safe.has(k - 3), hi = n > 5 || p.safe.has(k + 3);
+    if (lo && hi) return n === 0 || n === 8 ? (p.safe.has(n ? k - 3 : k + 3) ? 2 : 8) : n < 3 || n > 5 ? (p.safe.has(n < 3 ? k + 3 : k - 3) ? 4 : 11) : 5;
+    return n > 2 && n < 6 ? 14 : 12;
+  }
+  function threats(g, s) { return [0, 1, 2, 3].filter(o => o !== s).map(o => [o, g.P[o].riichi ? 1 : g.P[o].melds.filter(m => m.type !== 'ankan').length >= 3 ? .5 : 0]).filter(x => x[1]); }
+  function route(g, s, c, melds) {
+    if (melds.every(m => m.type === 'ankan')) return 'closed';
+    for (let k = 27; k < 34; k++) if (isVal(g, s, k) && (c[k] >= 3 || melds.some(m => m.kind === k))) return 'yakuhai';
+    const yao = c.reduce((a, n, k) => a + (isYao(k) ? n : 0), 0);
+    if (yao <= 2 && melds.every(m => m.tiles.every(t => !isYao(t >> 2)))) return 'tanyao';
+    for (let q = 0; q < 3; q++) {
+      const off = k => k < 27 && (k / 9 | 0) !== q;
+      if (melds.every(m => !off(m.kind)) && c.reduce((a, n, k) => a + (off(k) ? n : 0), 0) <= 2) return 'flush' + q;
+    }
+    return '';
+  }
+  function rankDiscards(g, s, ids, level = 1) {
+    const p = g.P[s], v = g.visible(s), c = countOf(p.hand), n = p.melds.length, rt = route(g, s, c, p.melds), dora = g.doraKinds;
+    const th = level ? threats(g, s) : [], seen = new Map();
+    for (const i of ids) { const k = i >> 2, e = seen.get(k); if (e == null || RED.has(e)) seen.set(k, i); }
+    const list = [...seen].map(([k, id]) => { c[k]--; const sh = shanten(c, n); c[k]++; return { k, id, sh }; });
+    const best = Math.min(...list.map(x => x.sh));
+    for (const x of list) {
+      const { k } = x; x.uke = 0; x.acc = [];
+      if (x.sh === best) {
+        c[k]--;
+        for (let q = 0; q < 34; q++) if (v[q] < 4) { c[q]++; if (shanten(c, n) < x.sh) { x.uke += 4 - v[q]; x.acc.push(q); } c[q]--; }
+        c[k]++;
+      }
+      let sc = -30 * (x.sh - best) + x.uke * (best > 2 ? .5 : 1);
+      if (dora.includes(k)) sc -= 5; if (RED.has(x.id)) sc -= 5;
+      if (k >= 27) sc += isVal(g, s, k) ? (c[k] >= 2 ? -5 : 0) : c[k] >= 2 ? 0 : 1.5;
+      else if (c[k] === 1) sc += Math.abs(k % 9 - 4) * .3;
+      if (rt === 'tanyao' && isYao(k)) sc += 40;
+      if (rt.startsWith('flush') && k < 27 && (k / 9 | 0) !== +rt[5]) sc += 40;
+      if (!level) sc += g.rand() * 20;
+      const w = best <= 0 ? .4 : best === 1 ? 3 : 20;
+      x.danger = Math.max(0, ...th.map(([o, m]) => m * danger(g, o, k, v)));
+      x.score = sc - x.danger * w;
+    }
+    return list.sort((a, b) => b.score - a.score || a.k - b.k);
+  }
+  function cpu(level = 1) {
+    return (g, s, o) => {
+      const p = g.P[s], n = p.melds.length;
+      if (o.type === 'turn') {
+        if (o.tsumo) return { a: 'tsumo' };
+        const c = countOf(p.hand), sh = shanten(c, n);
+        if (o.kyuushu && shanten(c, 0) >= 3) return { a: 'kyuushu' };
+        const th = threats(g, s).length;
+        for (const k of o.ankan) { const d = c.slice(); d[k] = 0; if (p.riichi || (!th && shanten(d, n + 1) <= sh)) return { a: 'ankan', k }; }
+        if (!th && level) for (const id of o.kakan) { const d = c.slice(); d[id >> 2]--; if (shanten(d, n) <= sh) return { a: 'kakan', id }; }
+        const x = rankDiscards(g, s, o.discards, level)[0];
+        if (o.riichi.includes(x.id)) { const v = g.visible(s); if (g.waitsOf(s, x.id).reduce((a, k) => a + 4 - v[k], 0) >= 2) return { a: 'discard', id: x.id, riichi: true }; }
+        return { a: 'discard', id: x.id };
+      }
+      if (o.ron) return { a: 'ron' };
+      const c = countOf(p.hand), sh = shanten(c, n), k = o.id >> 2, th = threats(g, s).length;
+      let pick = null, ps = 9;
+      for (const [a, tiles] of [['pon', o.pon], ...o.chi.map(t => ['chi', t])]) {
+        if (!tiles) continue;
+        const d = c.slice(); tiles.forEach(t => d[t >> 2]--);
+        const m = p.melds.concat({ type: a, kind: Math.min(k, ...tiles.map(kd)), tiles: tiles.concat(o.id) });
+        const rt = route(g, s, d, m), ban = g.kuikae(a, k, tiles);
+        let s2 = 9; for (let q = 0; q < 34; q++) if (d[q] && !ban.includes(q)) { d[q]--; s2 = Math.min(s2, shanten(d, n + 1)); d[q]++; }
+        const val = a === 'pon' && isVal(g, s, k);
+        if (!rt || (th && s2 > 0) || !(s2 < sh || (val && s2 === sh && sh > 0 && sh <= 3))) continue;
+        if (!val && s2 > 1 && rt !== 'yakuhai' && !n) continue; // 遠い仕掛けはしない
+        if (s2 < ps) { ps = s2; pick = { a, tiles }; }
+      }
+      return pick;
+    };
+  }
+  return { RED, NAMES, isYao, doraOf, countOf, uniq, rng, shanten, waits, evalWin, points, Game, cpu, rankDiscards };
+})();
+</script>
+<script>
+{
+const $ = i => document.getElementById(i), K = i => i >> 2, { RED, NAMES } = MJ;
+const WHO = ['あなた', '下家', '対面', '上家'], WIND = k => NAMES[k];
+const store = {
+  get(k, d) { try { const v = JSON.parse(localStorage.getItem('mj.' + k)); return v ?? d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('mj.' + k, JSON.stringify(v)); } catch { /* 保存できない環境でも遊べる */ } },
+};
+const cfg = Object.assign({ length: 'east', level: 1, speed: 1, confirm: matchMedia('(pointer:coarse)').matches, tip: false }, store.get('cfg', {}));
+const saveCfg = () => store.set('cfg', cfg);
+
+// ---------- 牌の絵 ----------
+{
+  const serif = `font-family="'Hiragino Mincho ProN','Yu Mincho','Noto Serif JP',serif" font-weight="800" text-anchor="middle"`;
+  const tx = (s, y, size, f) => `<text x="15" y="${y}" font-size="${size}" fill="${f}" ${serif}>${s}</text>`;
+  const R = '#c8202f', G = '#16734a', B = '#1d3f8f', N = '#20242e';
+  const pin = (x, y, r, c) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/><circle cx="${x}" cy="${y}" r="${r * .62}" fill="none" stroke="#fffaf0" stroke-width="${r * .2}"/>`;
+  const stick = (x, y, c, h = 12, rot = 0) => `<g transform="rotate(${rot} ${x} ${y})"><rect x="${x - 1.9}" y="${y - h / 2}" width="3.8" height="${h}" rx="1.9" fill="${c}"/><path d="M${x - 1.9} ${y}h3.8" stroke="#fffaf0" stroke-width="1"/></g>`;
+  const g = (xs, ys) => ys.flatMap(y => xs.map(x => [x, y]));
+  const PP = [null, null, [[15, 11, G], [15, 30, B]], [[7.5, 9, B], [15, 20, R], [22.5, 31, G]], [[9, 11, B], [21, 11, G], [9, 30, G], [21, 30, B]],
+    [[8, 9, B], [22, 9, G], [15, 20.3, R], [8, 31.5, G], [22, 31.5, B]], [[9.5, 8, G], [20.5, 8, G], ...g([9.5, 20.5], [20.5, 31.5]).map(a => [...a, R])],
+    [[6.5, 6.5, G], [15, 10, G], [23.5, 13.5, G], ...g([10, 20], [23, 33]).map(a => [...a, R])], g([10, 20], [6.3, 15.4, 24.6, 33.7]).map(a => [...a, B]),
+    [...g([6.5, 15, 23.5], [8]).map(a => [...a, G]), ...g([6.5, 15, 23.5], [20]).map(a => [...a, R]), ...g([6.5, 15, 23.5], [32]).map(a => [...a, B])]];
+  const pr = [0, 11, 6.6, 5.2, 5.2, 4.9, 4.9, 4, 4, 3.9];
+  const SP = [null, null, [[15, 11], [15, 29]], [[15, 11], [9, 29], [21, 29]], g([9, 21], [11, 29]), [[7, 11], [23, 11], [15, 20, R], [7, 29], [23, 29]], g([7, 15, 23], [11, 29]),
+    [[15, 7, R], ...g([7, 15, 23], [20, 33])], null, [...g([7], [7, 20, 33]), ...g([15], [7, 20, 33]).map(a => [...a, R]), ...g([23], [7, 20, 33])]];
+  const bird = `<path d="M8 35c0-9 3-12 7-14-4-1-6-5-4-9 2-5 9-5 11 0l4 2-4 1c1 9-2 15-8 16z" fill="${G}"/><path d="M14 23c4 0 7 2 8 6-4 2-8 0-8-6z" fill="${R}"/><circle cx="17.5" cy="12.5" r="1.4" fill="#fffaf0"/><path d="M8 35c-3-3-4-8-3-12 3 3 5 7 5 11zM15 31v6m-3 0h6" stroke="${B}" stroke-width="1.6" fill="${B}"/>`;
+  const face = (k, red) => {
+    const n = k % 9 + 1, c = x => red ? R : x;
+    if (k < 9) return tx('一二三四五六七八九'[k], 18, 17, c(N)) + tx('萬', 36, 17, R);
+    if (k < 18) return n === 1 ? pin(15, 20, 11, G) + `<circle cx="15" cy="20" r="4" fill="${R}"/>` : PP[n].map(([x, y, q]) => pin(x, y, pr[n], c(q))).join('');
+    if (k < 27) {
+      if (n === 1) return bird;
+      if (n === 8) return [[5.5, 10.5, 0], [12, 10.5, -28], [18, 10.5, 28], [24.5, 10.5, 0], [5.5, 29.5, 0], [12, 29.5, 28], [18, 29.5, -28], [24.5, 29.5, 0]].map(([x, y, r]) => stick(x, y, G, 14, r)).join('');
+      return SP[n].map(([x, y, q]) => stick(x, y, c(q || G), n === 7 || n === 9 ? 10.5 : 14)).join('');
+    }
+    if (k === 31) return `<rect x="5" y="6" width="20" height="28" rx="2" fill="none" stroke="${B}" stroke-width="2"/><rect x="8" y="9" width="14" height="22" rx="1" fill="none" stroke="${B}" stroke-width=".8"/>`;
+    return tx(NAMES[k], 29, 25, k === 32 ? G : k === 33 ? R : N);
+  };
+  $('defs').innerHTML = NAMES.map((_, k) => `<symbol id="f${k}" viewBox="0 0 30 40">${face(k)}</symbol>`).join('') + [4, 13, 22].map(k => `<symbol id="r${k}" viewBox="0 0 30 40">${face(k, true)}</symbol>`).join('');
+}
+const nameOf = id => (RED.has(id) ? '赤' : '') + NAMES[K(id)];
+const T = (id, cls = '') => id == null ? `<i class="t b ${cls}"></i>` : `<svg class="t ${cls}" viewBox="0 0 30 40" role="img" aria-label="${nameOf(id)}"><use href="#${RED.has(id) ? 'r' : 'f'}${K(id)}"/></svg>`;
+const TK = k => T(k * 4 + 1);
+const row = (ids, f = T) => `<span class="row">${ids.map(i => f(i)).join('')}</span>`;
+
+function meldHTML(m, s) {
+  if (m.type === 'ankan') return `<span class="row">${T(null)}${T(m.tiles[1])}${T(m.tiles[m.tiles.length - 1])}${T(null)}</span>`.replace(T(m.tiles[3]), T(m.tiles.find(i => RED.has(i)) ?? m.tiles[3]));
+  // 鳴いた牌を横向きにし、誰から鳴いたかを位置で示す
+  const rest = m.tiles.filter(i => i !== m.got && i !== m.added), d = (m.from - s + 4) % 4;
+  const out = rest.map(i => T(i)), at = d === 3 ? 0 : d === 2 ? 1 : out.length;
+  out.splice(at, 0, T(m.got, 'side') + (m.added != null ? T(m.added, 'side') : ''));
+  return `<span class="row">${out.join('')}</span>`;
+}
+
+// ---------- 対局画面 ----------
+let G = null, token = 0, ask = null, lifted = null, riichiMode = false, naki = true, replay = [], log = [], seed = 0, says = {}, open = null;
+const live = () => !replay.length;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const roundName = g => `${WIND(g.roundWind)}${g.round % 4 + 1}局`;
+
+function draw() {
+  const g = G; if (!g || !g.P.length) return;
+  $('dora').innerHTML = g.indicators.map(i => T(i)).join('');
+  $('info').textContent = `${g.honba}本場　供託 ${g.sticks}`;
+  $('mid').innerHTML = `<b>${roundName(g)}</b><span>残り ${g.live.length}</span>`;
+  $('seats').innerHTML = [0, 1, 2, 3].map(s => {
+    const p = g.P[s], rows = [[], [], []];
+    p.river.forEach((r, i) => {
+      const last = g.lastOut && g.lastOut.s === s && i === p.river.length - 1 && !r.called;
+      rows[Math.min(2, i / 6 | 0)].push(T(r.id, `${r.riichi ? 'side' : ''} ${r.called ? 'called' : ''} ${r.giri ? 'giri' : ''} ${last ? 'last' : ''}`));
+    });
+    const shown = open && open.includes(s), con = s === 0 ? '' : `<span class="row">${p.hand.map(i => shown ? T(i) : T(null)).join('')}</span>`;
+    return `<div class="seat s${s} ${g.turn === s ? 'on' : ''}" style="--r:${[0, -90, 180, 90][s]}deg">
+      <div class="plate ${g.dealer === s ? 'oya' : ''}"><b>${WIND(g.wind(s))}</b>${g.scores[s]}</div>${p.riichi ? '<div class="stick"></div>' : ''}
+      <div class="river">${rows.map(r => `<div class="row">${r.join('')}</div>`).join('')}</div>
+      <div class="hand">${con}<div class="melds">${p.melds.map(m => meldHTML(m, s)).join('')}</div></div>
+      ${says[s] ? `<div class="say">${says[s]}</div>` : ''}</div>`;
+  }).join('');
+  drawMe();
+}
+function drawMe() {
+  const g = G, p = g.P[0], o = ask && ask.o, turn = o && o.type === 'turn';
+  const can = turn ? (riichiMode ? o.riichi : o.discards) : [];
+  const ids = p.hand.slice().sort((a, b) => (a === p.drawn) - (b === p.drawn) || a - b);
+  const tip = turn && cfg.tip && !p.riichi && can.length ? MJ.rankDiscards(g, 0, can, 1)[0].id : null;
+  $('hand').className = turn && (riichiMode || can.length < ids.length) && !p.riichi ? 'pick' : '';
+  $('me').style.setProperty('--n', Math.max(ids.length + (ids.length % 3 === 1), 8));
+  $('hand').innerHTML = ids.map(i => `<button data-id="${i}" ${can.includes(i) ? '' : 'disabled'} class="${i === p.drawn ? 'drawn' : ''} ${i === lifted ? 'lift' : ''} ${i === tip ? 'tip' : ''}" aria-label="${nameOf(i)}${turn ? 'を切る' : ''}">${T(i)}</button>`).join('');
+  const b = [];
+  const B = (cls, label, act) => { b.push(`<button class="btn ${cls}" data-act="${ask.acts.push(act) - 1}">${label}</button>`); };
+  if (ask) {
+    ask.acts = [];
+    if (turn) {
+      if (o.tsumo) B('ron', 'ツモ', { a: 'tsumo' });
+      if (o.riichi.length) B(riichiMode ? 'pass' : 'go', riichiMode ? 'リーチをやめる' : 'リーチ', 'riichi');
+      o.ankan.forEach(k => B('', `カン ${TK(k)}`, { a: 'ankan', k }));
+      o.kakan.forEach(id => B('', `カン ${T(id)}`, { a: 'kakan', id }));
+      if (o.kyuushu) B('', '九種九牌で流す', { a: 'kyuushu' });
+      if (!b.length) b.push(`<p>${p.riichi ? '' : '切る牌を選んでください'}</p>`);
+      else if (p.riichi) B('pass', 'そのまま切る', { a: 'discard', id: p.drawn });
+      if (riichiMode) b.push('<p>宣言牌を選んでください</p>');
+    } else {
+      if (o.ron) B('ron', 'ロン', { a: 'ron' });
+      if (o.pon) B('go', `ポン ${row(o.pon)}`, { a: 'pon', tiles: o.pon });
+      o.chi.forEach(t => B('go', `チー ${row(t)}`, { a: 'chi', tiles: t }));
+      if (o.minkan) B('', 'カン', { a: 'minkan', tiles: o.minkan });
+      B('pass', '見送る', null);
+    }
+  }
+  $('acts').innerHTML = b.join('');
+  drawWait(turn);
+  $('tNaki').setAttribute('aria-pressed', !naki); $('tTip').setAttribute('aria-pressed', cfg.tip);
+}
+function drawWait(turn, over) {
+  const g = G, p = g.P[0], x = over ?? lifted; let h = '';
+  const n = p.hand.length % 3;
+  if (n === 1 || (turn && x != null)) {
+    const ws = g.waitsOf(0, n === 1 ? undefined : x);
+    if (ws.length) {
+      const v = g.visible(0), cut = n === 1 ? -1 : K(x), fur = g.isFuriten(0, ws) || ws.includes(cut);
+      h = `<em>待ち</em>` + ws.map(k => `<span>${TK(k)}残り${4 - v[k]}</span>`).join('') + (fur ? '<em>フリテン（ロン不可）</em>' : '');
+    }
+  }
+  if (!h && n === 2 && turn) { const s = MJ.shanten(MJ.countOf(p.hand), p.melds.length); h = s > 0 ? `テンパイまであと${s}枚` : s === 0 ? '切る牌しだいでテンパイ' : ''; }
+  $('wait').innerHTML = h;
+}
+$('hand').onclick = e => {
+  const b = e.target.closest('button'); if (!b || b.disabled || !ask) return;
+  const id = +b.dataset.id;
+  if (cfg.confirm && lifted !== id) { lifted = id; drawMe(); return; }
+  answer({ a: 'discard', id, ...(riichiMode ? { riichi: true } : {}) });
+};
+$('hand').onpointerover = e => { const b = e.target.closest('button'); if (b && !b.disabled && ask && e.pointerType === 'mouse') drawWait(true, +b.dataset.id); };
+$('acts').onclick = e => {
+  const b = e.target.closest('button'); if (!b || !ask) return;
+  const a = ask.acts[+b.dataset.act];
+  if (a === 'riichi') { riichiMode = !riichiMode; lifted = null; drawMe(); return; }
+  answer(a);
+};
+function answer(a) { const q = ask; ask = null; lifted = null; riichiMode = false; drawMe(); q.done(a); }
+$('tNaki').onclick = () => { naki = !naki; if (!naki && ask && ask.o.type === 'react' && !ask.o.ron) answer(null); else drawMe(); };
+$('tTip').onclick = () => { cfg.tip = !cfg.tip; saveCfg(); drawMe(); };
+
+// 人間の選択はすべて記録し、シード＋記録の再生で局の途中から再開する
+function human(g, s, o) {
+  if (replay.length) return replay.shift();
+  const rec = a => { log.push(a); store.set('game', { snap: G.snap, seed, log, level: G.level }); return a; };
+  if (o.type === 'react' && !naki && !o.ron) return rec(null);
+  const my = token;
+  return new Promise(r => { ask = { o, acts: [], done: a => { if (my === token) r(rec(a)); } }; draw(); });
+}
+async function say(s, t, ms = 750) { says[s] = t; draw(); await sleep(ms); delete says[s]; }
+async function onEvent(e, d) {
+  const g = G;
+  if (e === 'discard' || e === 'riichi') g.lastOut = d; else if (e === 'call' || e === 'deal') g.lastOut = null;
+  if (!live()) return;
+  const my = token, sp = [1.9, 1, .35][cfg.speed];
+  if (e === 'call' || e === 'riichi') await say(d.s, e === 'riichi' ? 'リーチ' : { kan: 'カン', minkan: 'カン', pon: 'ポン', chi: 'チー' }[d.type], 800 * Math.max(sp, .6));
+  draw();
+  if (e === 'discard') await sleep((d.s ? 330 : 200) * sp); else if (e === 'draw') await sleep((d.s ? 300 : 30) * sp); else if (e === 'deal') await sleep(500 * sp);
+  if (my !== token) await new Promise(() => { }); // 中断された対局はここで止める
+}
+
+async function run(saved) {
+  const my = ++token, s0 = saved ? saved.snap : { length: cfg.length, start: Math.random() * 4 | 0 };
+  const level = saved ? saved.level : cfg.level, ai = MJ.cpu(level);
+  G = new MJ.Game({ ...s0, agents: [human, ai, ai, ai], on: onEvent }); G.level = level;
+  ask = null; says = {}; open = null; naki = true; replay = saved ? saved.log.slice() : []; log = saved ? saved.log.slice() : [];
+  seed = saved ? saved.seed : Math.random() * 2 ** 32 >>> 0;
+  $('home').hidden = true; $('app').hidden = false; $('veil').hidden = true;
+  for (; ;) {
+    const g = G; g.snap = g.snapshot(); naki = true;
+    store.set('game', { snap: g.snap, seed, log, level });
+    const r = await g.playHand(seed);
+    if (my !== token) return;
+    replay = [];
+    const before = { name: roundName(g), honba: g.honba };
+    open = r.wins ? r.wins.map(w => w.s) : r.tenpai || [];
+    if (r.wins) for (const w of r.wins) await say(w.s, r.type === 'tsumo' ? 'ツモ' : 'ロン', 900); else await say(0, r.name, 900);
+    if (my !== token) return;
+    draw();
+    const dora = { d: g.indicators, u: g.uraInd };
+    const end = g.settle(r);
+    // 結果画面で閉じても次の局から始まるように先に保存する
+    seed = Math.random() * 2 ** 32 >>> 0; log = [];
+    if (end) { store.set('game', null); const f = g.final(), st = store.get('stats', { n: 0, sum: 0, top: 0 }), me = f.findIndex(x => x.s === 0) + 1; st.n++; st.sum += me; st.top += me === 1; store.set('stats', st); }
+    else store.set('game', { snap: g.snapshot(), seed, log, level });
+    await result(r, before, dora, end);
+    if (my !== token) return;
+    open = null;
+    if (end) { await finish(); if (my === token) home(); return; }
+  }
+}
+
+// ---------- ダイアログ ----------
+const show = h => { $('card').innerHTML = h; $('veil').hidden = false; $('card').scrollTop = 0; $('card').focus({ preventScroll: true }); };
+const hide = () => { $('veil').hidden = true; };
+const pressed = id => new Promise(r => { $(id).onclick = r; });
+const sign = d => d > 0 ? `<span class="up">+${d}</span>` : d < 0 ? `<span class="dn">${d}</span>` : '0';
+async function result(r, before, dora, end) {
+  const g = G, table = `<table><tbody>${[0, 1, 2, 3].map(s => `<tr class="${s ? '' : 'you'}"><td>${WHO[s]}</td><td>${sign(r.delta[s])}</td><td>${g.scores[s]}</td></tr>`).join('')}</tbody></table>`;
+  const pages = r.wins ? r.wins.map(w => {
+    const q = w.res, oya = r.type === 'tsumo' && q.payC === q.payD;
+    const pay = r.type === 'tsumo' ? (oya ? `${q.payC}オール` : `${q.payC} / ${q.payD}`) : `${WHO[r.from]}から`;
+    return `<h2>${WHO[w.s]}の${r.type === 'tsumo' ? 'ツモ' : 'ロン'}</h2><p class="fine">${before.name} ${before.honba}本場</p>
+      <div class="won">${row(w.hand)}${T(w.id)}<div class="melds">${w.melds.map(m => meldHTML(m, w.s)).join('')}</div></div>
+      <div class="dor"><span>ドラ表示 ${row(dora.d)}</span>${w.riichi ? `<span>裏ドラ表示 ${row(dora.u)}</span>` : ''}</div>
+      <ul class="yaku">${q.yaku.map(([n, h]) => `<li><span>${n}</span><span>${q.yakuman ? '役満' : h + '翻'}</span></li>`).join('')}</ul>
+      <div class="total"><span>${q.yakuman ? '' : `${q.fu}符 ${q.han}翻　`}${q.name}　${pay}</span><b>${q.total}点</b></div>`;
+  }) : [`<h2>${r.name}</h2><p class="fine">${before.name} ${before.honba}本場</p><p>${r.type === 'abort' ? `${WHO[r.who]}が宣言しました。同じ局をやり直します。` : `テンパイ：${r.tenpai.map(s => WHO[s]).join('、') || 'なし'}`}</p>`];
+  for (let i = 0; i < pages.length; i++) {
+    const last = i === pages.length - 1;
+    show(pages[i] + (last ? table + (r.wins ? '<p class="fine">増減は本場・供託を含みます。</p>' : '') : '') + `<button id="next" class="btn go">${!last ? '次の和了' : end ? '最終結果へ' : '次の局へ'}</button>`);
+    await pressed('next');
+  }
+  hide();
+}
+async function finish() {
+  const f = G.final(), me = f.findIndex(x => x.s === 0) + 1;
+  show(`<h2>あなたは${me}位</h2><table><thead><tr><th>順位</th><th>点数</th><th>ポイント</th></tr></thead><tbody>${f.map((x, i) => `<tr class="${x.s ? '' : 'you'}"><td>${i + 1}位 ${WHO[x.s]}</td><td>${x.score}</td><td>${sign(+x.pt.toFixed(1))}</td></tr>`).join('')}</tbody></table><button id="next" class="btn go">タイトルへ</button>`);
+  await pressed('next'); hide();
+}
+const YAKU = [
+  ['1翻', [['立直', '鳴かずにテンパイして宣言（1000点を出す）'], ['一発', 'リーチ後1巡以内に和了'], ['門前清自摸和', '鳴かずにツモ和了'], ['平和', '順子4つ・役牌でない雀頭・両面待ち（門前のみ）'], ['断幺九', '2〜8の数牌だけ（鳴いてもよい）'], ['一盃口', '同じ順子が2組（門前のみ）'], ['役牌', '白・發・中・場風・自風の刻子'], ['海底・河底', '最後の牌で和了'], ['嶺上開花', 'カンの補充牌でツモ'], ['槍槓', '他家の加カンの牌でロン']]],
+  ['2翻', [['ダブル立直', '最初の打牌でリーチ'], ['七対子', '対子7組（門前のみ・25符）'], ['三色同順', '同じ数の順子を3色で（鳴くと1翻）'], ['一気通貫', '同じ色で123・456・789（鳴くと1翻）'], ['混全帯幺九', '全ての組に1・9・字牌（鳴くと1翻）'], ['対々和', '刻子4つ'], ['三暗刻', '自力で揃えた刻子3つ'], ['三色同刻', '同じ数の刻子を3色で'], ['三槓子', 'カン3つ'], ['小三元', '三元牌の刻子2つと雀頭'], ['混老頭', '1・9・字牌だけ']]],
+  ['3翻以上', [['混一色', '1色と字牌だけ 3翻（鳴くと2翻）'], ['純全帯幺九', '全ての組に1・9 3翻（鳴くと2翻）'], ['二盃口', '一盃口が2つ 3翻（門前のみ）'], ['清一色', '1色だけ 6翻（鳴くと5翻）']]],
+  ['役満', [['国士無双', '1・9・字牌13種をすべて'], ['四暗刻', '自力で揃えた刻子4つ'], ['大三元', '白・發・中の刻子'], ['字一色', '字牌だけ'], ['緑一色', '索子の23468と發だけ'], ['清老頭', '1・9だけ'], ['小四喜・大四喜', '風牌の刻子3つと雀頭・刻子4つ'], ['九蓮宝燈', '同じ色で1112345678999＋1枚'], ['四槓子', 'カン4つ'], ['天和・地和', '最初のツモで和了']]],
+];
+const RULES = [['持ち点', '25000点持ち・30000点返し、順位ウマ 10-20、オカあり'], ['ドラ', '赤5が各色1枚。裏ドラ・カンドラ・カン裏あり'], ['喰いタン', 'あり。喰い替えは禁止'], ['連荘', '親の和了・親のテンパイ流局'], ['複数ロン', 'ダブロン・トリプルロンあり。供託と本場は放銃者の下家側が優先'], ['途中流局', '九種九牌のみ。四風連打・四家立直・四開槓はなし'], ['終局', '最終局終了、または誰かが0点未満。西入なし。オーラスの親が30000点以上のトップなら和了・テンパイで終了'], ['役満', 'ダブル役満になる待ちはなし（複合は加算）。責任払いはなし'], ['満貫', '4翻30符は7700点（切り上げなし）']];
+const dl = a => `<dl>${a.map(([t, d]) => `<dt>${t}</dt><dd>${d}</dd>`).join('')}</dl>`;
+async function helpDlg() {
+  show(`<h2>役とルール</h2><p class="fine">4つの組（順子か刻子）と雀頭1つを揃え、役が1つ以上あれば和了です。</p>${YAKU.map(([h, l], i) => `<details ${i ? '' : 'open'}><summary>${h}</summary>${dl(l)}</details>`).join('')}<details><summary>このアプリのルール</summary>${dl(RULES)}</details><button id="next" class="btn go">閉じる</button>`);
+  await pressed('next'); hide();
+}
+const seg = (el, items, key, after) => {
+  const paint = () => { el.innerHTML = items.map(([v, n], i) => `<button data-i="${i}" aria-pressed="${cfg[key] === v}">${n}</button>`).join(''); };
+  el.onclick = e => { const b = e.target.closest('button'); if (!b) return; cfg[key] = items[+b.dataset.i][0]; saveCfg(); paint(); after && after(); }; paint();
+};
+$('menu').onclick = () => {
+  if (!$('veil').hidden) return;
+  show(`<h2>メニュー</h2><div class="opt"><span>進行の速さ</span><div class="seg" id="mSp"></div></div><div class="opt"><span>牌の切り方</span><div class="seg" id="mCf"></div></div>
+    <button id="mHelp" class="btn">役とルール</button><button id="mHome" class="btn">中断してタイトルへ</button><p class="fine">対局は自動で保存され、タイトルの「続きから」で再開できます。</p><button id="next" class="btn go">対局に戻る</button>`);
+  seg($('mSp'), [[0, 'ゆっくり'], [1, '標準'], [2, '速い']], 'speed'); seg($('mCf'), [[false, '1回押す'], [true, '2回押す']], 'confirm');
+  $('next').onclick = hide; $('mHelp').onclick = helpDlg; $('mHome').onclick = () => { hide(); home(); };
+};
+function home() {
+  token++; ask = null; G = null; $('app').hidden = true; $('home').hidden = false;
+  const sv = store.get('game'), st = store.get('stats');
+  $('resume').hidden = !sv; $('start').classList.toggle('go', !sv); $('start').textContent = sv ? '新しく始める' : '対局開始';
+  if (sv) $('resume').textContent = `続きから（${'東南'[sv.snap.round >> 2]}${sv.snap.round % 4 + 1}局 ${sv.snap.honba}本場・${sv.snap.scores[0]}点）`;
+  $('stats').textContent = st ? `成績　${st.n}戦　平均順位 ${(st.sum / st.n).toFixed(2)}　トップ ${st.top}回` : '途中でやめても、次に開いたとき続きから打てます。';
+}
+$('resume').onclick = () => run(store.get('game'));
+$('start').onclick = () => run(null);
+$('help').onclick = helpDlg;
+seg($('sLen'), [['east', '東風戦'], ['half', '半荘戦']], 'length'); seg($('sLv'), [[0, 'やさしい'], [1, 'ふつう']], 'level');
+
+// タイトルの絵：卓に立つ牌の列と、手前に倒れた中
+{
+  const tile = (x, y, w, k, rot = 0) => `<g transform="translate(${x} ${y}) rotate(${rot}) scale(${w / 30})"><rect x="2" y="5" width="30" height="42" rx="4" fill="#26060f" opacity=".55"/><rect y="4" width="30" height="42" rx="4" fill="#eda72f"/><rect y="1" width="30" height="42" rx="4" fill="#d9c7a1"/><rect width="30" height="40" rx="4" fill="#fffaf0"/><use href="#f${k}" width="30" height="40"/></g>`;
+  $('art').innerHTML = `<svg viewBox="52 12 296 244" aria-hidden="true"><circle cx="200" cy="118" r="98" fill="#eda72f"/><circle cx="200" cy="118" r="98" fill="#e2572f" opacity=".35"/><path d="M-2000 168h4400v900h-4400z" fill="#571a2b"/><path d="M-2000 168h4400v5h-4400z" fill="#7d3447"/>
+    ${[27, 28, 29, 30].map((k, i) => tile(64 + i * 69, 78, 65, k)).join('')}${tile(108, 190, 48, 18, -14)}${tile(176, 182, 48, 9, 5)}${tile(250, 176, 48, 33, 16)}</svg>`;
+}
+home();
+// http(s) で配信されているときはオフライン用に登録（ファイルを直接開いた場合は不要）
+if (/^https?:$/.test(location.protocol) && self === top && 'serviceWorker' in navigator) {
+  const l = document.createElement('link'); l.rel = 'manifest'; l.href = 'manifest.webmanifest'; document.head.append(l);
+  navigator.serviceWorker.register('sw.js').catch(() => { });
+}
+}
+</script>
+</body></html>

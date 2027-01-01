@@ -88,7 +88,7 @@ h1,h2,h3,p{margin:0}
 .list{display:grid;gap:6px}.list b{display:block}.list button{text-align:left;background:#f3e2d2;border-radius:10px;padding:10px 12px;min-height:44px}
 .file{position:relative;overflow:hidden}.file input{position:absolute;inset:0;opacity:0;font-size:60px}
 #veil2{z-index:30}
-.cmp{font-size:14px}.cmp td,.cmp th{padding:6px 3px;white-space:nowrap}.cmp tbody tr{cursor:pointer}.cmp td:first-child{display:flex;align-items:center;gap:6px;--w:22px}.cmp tr.a{background:#f3dcc8}.cmp tr.b{background:#d9ecef}.cmp small{font-size:13px;color:#7b4c55}.cmp .top{font-weight:800;color:#0c6b83}
+.cmp{font-size:14px}.cmp td,.cmp th{padding:6px 2px;white-space:nowrap}.cmp tbody tr{cursor:pointer}.cmp td:first-child{display:flex;align-items:center;gap:6px;--w:22px}.cmp tr.a{background:#f3dcc8}.cmp tr.b{background:#d9ecef}.cmp small{font-size:13px;color:#7b4c55}.cmp .top{font-weight:800;color:#0c6b83}
 .tag{font-size:13px;border-radius:6px;padding:0 5px;background:#b3223a;color:#fff}.tag.m{background:#0c6b83}
 .add{display:flex;flex-wrap:wrap;gap:8px;--w:26px}.add button{min-width:38px;min-height:44px;display:grid;place-items:center;border-radius:8px;background:#f3e2d2;padding:4px 6px;font-size:13px}
 .fact .a{background:#f3dcc8}.fact .b{background:#d9ecef}
@@ -815,10 +815,42 @@ const MJ = (() => {
     g.agents = [0, 1, 2, 3].map(s => s === me ? (g, s, o) => first && (first = false, o.type === V.o.type && o.id === V.o.id) ? act : simCpu(g, s, o) : simCpu);
     const o = V.o, r = await g.loop(o.type === 'react' ? { cur: o.from, mode: 'react', id: o.id } : { cur: me, mode: o.mode === 'call' ? 'call' : 'hold', kuikae: o.kuikae || [], rinshan: o.mode === 'rinshan' });
     const win = r.wins && r.wins.some(w => w.s === me), deal = r.type === 'ron' && r.from === me;
-    return [g.scores[me] + r.delta[me] - V.scores[me], +!!win, +deal, +(deal && o.type === 'turn' && g.P[me].river.length === n0 + 1), +!r.wins, win || deal ? Math.abs(r.delta[me]) : 0];
+    const res = [g.scores[me] + r.delta[me] - V.scores[me], +!!win, +deal, +(deal && o.type === 'turn' && g.P[me].river.length === n0 + 1), +!r.wins, win || deal ? Math.abs(r.delta[me]) : 0];
+    const end = g.settle(r); // この局の結果を反映し、残りの局を40回進めて順位の割合を出す。乱数は候補どうしで共通
+    return res.concat(finish(g, end, me, 40, rng(seed ^ 0x5bd1e995)));
   }
 
-  return { rollout, world, tenpaiHand, RED, NAMES, mjai, isYao, doraOf, countOf, uniq, rng, shanten, waits, evalWin, points, Game, cpu, rankDiscards, shape, safety, route };
+  // ---------- 残りの局（最終順位の見積もり） ----------
+  // Mortal 同士の自動対局の局結果。[種類 0流局 1ツモ 2ロン, リーチ者, 聴牌者 または 放銃者, 和了者, 打点/100, …]。席は親から数える
+  const KY = '1,1,0,1,40 1,5,0,0,180 2,10,3,1,39 2,0,2,1,20 2,0,0,1,52 2,0,2,3,10 2,2,3,1,20 1,0,0,1,80 1,2,0,1,80 1,5,0,2,120 0,8,8 0,1,5 2,10,3,1,39 1,1,0,0,78 2,6,2,1,80 1,4,0,2,52 2,0,2,0,29 2,0,2,1,52 1,12,0,2,80 2,2,3,0,48 1,0,0,3,52 2,0,3,2,120 0,8,10 2,0,0,1,20 2,0,0,1,52 2,0,0,2,16 0,4,13 2,0,2,1,39 0,4,6 0,0,3 1,0,0,2,52 2,2,0,1,120 2,0,3,0,29,1,10 0,2,2 1,0,0,1,80 2,0,3,2,26 0,8,8 2,0,3,0,116 2,4,0,2,80 1,0,0,0,30 2,0,2,1,20 1,4,0,2,40 2,0,1,0,180 2,1,3,0,77 1,0,0,1,11 0,1,1 1,1,0,2,40 2,0,3,1,10 2,0,3,1,20 2,8,1,3,80 0,9,9 0,4,14 0,2,2 2,8,3,0,116 2,0,3,2,10 2,1,1,3,26 2,3,1,3,20 0,1,1 2,5,2,0,120 2,3,0,1,80 2,0,1,2,32 0,0,7 1,4,0,0,30 2,5,0,2,52 0,0,7 0,8,9 1,8,0,3,120 2,9,0,3,80 0,0,7 1,0,0,0,78 2,0,3,1,120 1,0,0,0,30 1,0,0,1,80 2,9,0,3,80 2,0,0,2,39 1,1,0,0,78 2,4,0,2,77 1,2,0,1,52 1,6,0,2,80 2,8,3,2,20 2,6,1,2,13 2,1,3,0,77 2,0,3,2,20 2,1,1,3,13 0,8,8 1,0,0,0,120 2,1,2,0,58 2,4,2,3,39 1,4,0,2,40 1,1,0,0,120 2,0,3,0,120 2,4,3,2,20 0,4,4 2,1,3,0,77 1,0,0,0,120 2,0,0,1,10 1,0,0,1,79 0,0,11 0,3,3 1,12,0,1,32 1,1,0,0,117 2,4,2,0,77 2,2,0,1,80 2,0,2,3,26 0,0,1 1,1,0,2,11 2,0,3,0,58 0,0,3 1,0,0,0,30 2,8,0,3,26 2,0,0,3,39 2,8,2,1,20 1,2,0,1,52 0,1,5 1,0,0,0,15 2,6,1,2,80 2,12,3,2,80 1,1,0,0,117 1,6,0,2,52 2,2,0,1,80 1,0,0,1,120 2,10,3,1,52 2,2,2,0,15 2,0,0,3,26 1,4,0,3,27 2,0,2,0,120 2,2,3,1,80 1,0,0,2,80 1,1,0,0,117 1,2,0,1,27 2,1,0,3,20 1,2,0,1,79 2,10,3,1,52 2,3,0,1,52 1,0,0,1,11 1,13,0,3,52 2,4,0,2,52 1,1,0,2,11 1,2,0,0,39 2,0,1,3,20 1,1,0,0,39 1,0,0,2,40 2,10,0,1,26 0,8,8 2,0,1,0,15 0,4,6 2,8,1,3,26 2,8,1,3,120 2,0,0,2,39 2,9,3,0,20 1,4,0,2,64 2,0,2,0,29 1,2,0,1,40 2,4,2,3,39 2,0,1,0,39 1,4,0,2,80 2,0,3,0,180,1,80 0,0,1 2,0,0,1,77 2,4,3,2,52 2,2,3,0,58 0,8,9 2,0,0,3,10 2,14,3,2,80 1,3,0,1,40 1,1,0,0,78 1,0,0,0,117 2,0,0,3,20 2,1,1,0,58 1,6,0,2,40 2,0,1,0,29 2,2,1,0,116 2,1,2,0,58 1,4,0,3,52 2,3,0,1,45 1,4,0,3,40 2,0,2,0,15 2,2,3,1,52 2,4,0,2,120 0,4,5 0,1,3 2,2,2,1,80 1,0,0,2,79 2,1,2,0,180 2,0,2,1,77 0,4,6 2,4,1,2,39 2,0,3,2,20 1,4,0,2,80 2,4,2,1,77 2,0,0,3,26 1,1,0,0,30 2,0,0,1,80 2,8,2,3,77 1,0,0,2,11 2,1,0,2,80 2,1,3,0,29 1,8,0,2,20 0,0,15 2,2,3,0,58 2,0,3,2,39 2,10,1,3,13 1,1,0,0,78 1,0,0,2,11 2,0,2,1,39 2,2,3,1,80 2,2,1,0,15 1,2,0,2,15 2,0,1,3,20 2,0,0,3,10 2,0,3,1,26 0,2,3 1,10,0,3,80 1,2,0,3,27 1,0,0,0,15 0,0,13 2,0,0,3,20 2,0,1,0,120 0,4,12 2,0,2,1,20 2,2,2,1,120 1,5,0,3,20 1,1,0,1,20 2,0,2,1,20 2,4,1,3,39 2,4,1,2,120 2,0,2,3,20 2,4,3,2,77 2,0,2,1,80 1,0,0,2,15 0,8,8 0,8,10 1,4,0,2,80 1,0,0,3,80 1,2,0,1,27 1,0,0,0,30 2,0,2,0,116 2,0,0,3,80 2,8,3,0,116 2,0,1,2,120 2,2,0,1,32 2,2,0,1,20 1,4,0,2,120 1,2,0,1,40 2,2,1,0,180 2,0,0,3,10 2,0,3,2,52 1,8,0,0,78 0,10,10 2,0,3,1,52 2,4,2,3,20 2,1,3,2,20 1,8,0,1,20 0,1,5 2,0,3,2,13 2,4,0,2,77 2,8,3,1,39 0,0,7 2,2,1,2,80 2,1,0,1,39 2,0,1,2,39 1,0,0,2,80 1,4,0,2,40 1,3,0,1,20 1,8,0,1,80 1,4,0,3,79 2,1,0,2,20 0,1,13 2,0,3,2,20 2,0,0,3,26 2,4,2,0,29 2,0,3,2,13 2,0,0,2,10 0,0,7 2,9,0,3,80 2,0,0,1,39 2,8,2,1,80 2,0,2,1,39 1,1,0,0,117 2,5,1,2,120 2,7,2,1,26 2,2,1,3,39 0,1,1 2,0,2,1,20 1,14,0,1,40 2,0,0,1,26 0,0,5 2,0,1,0,29 1,2,0,1,79 1,2,0,1,40 1,2,0,0,120 2,0,2,3,52 0,5,5 2,0,2,1,26 2,0,0,1,52 2,0,2,1,39 1,4,0,1,52 2,7,0,2,52 2,8,2,0,29 1,4,0,2,40 2,9,0,3,120 2,0,0,2,26 2,1,2,0,58 1,0,0,1,20 2,0,0,2,26 2,0,2,3,20 1,1,0,0,120 2,0,3,2,39 0,9,9 2,1,1,0,20 1,4,0,2,79 1,4,0,2,80 2,0,2,1,10 1,8,0,3,120 1,2,0,1,120 2,5,0,2,52 2,0,0,1,10 2,0,1,3,13 0,1,11 1,3,0,0,120 2,0,3,0,120 1,1,0,0,180 2,0,2,3,20 2,6,2,1,80 1,0,0,2,80 1,0,0,3,27 2,4,2,0,116 2,2,3,1,26 1,0,0,0,30 2,2,1,2,39 1,2,0,1,40 0,0,5 2,0,1,2,10 2,0,3,1,80 1,8,0,3,120 2,2,1,0,15 1,13,0,3,80 0,2,2 2,0,2,1,39 2,0,1,2,39 2,0,1,2,10 0,8,8 1,4,0,2,80 2,0,2,3,77 2,0,0,1,39 1,4,0,2,27 1,0,0,1,79 2,0,3,1,39 2,0,0,1,39 1,1,0,0,120 2,0,1,3,39 1,0,0,1,20 2,0,3,0,96 1,3,0,1,79 1,1,0,1,80 2,13,3,2,77 1,2,0,1,79 2,5,0,2,26 2,0,0,2,26 2,0,3,2,80 1,4,0,2,79 2,0,0,1,26 1,4,0,0,30 1,5,0,2,40 1,2,0,2,11 0,8,8 2,0,1,3,10 2,3,3,1,20 0,4,12 0,1,1 0,0,15 2,0,1,0,29 2,8,3,2,77 2,0,2,1,80 2,12,2,3,80 2,0,2,1,26 1,6,0,1,27 1,0,0,1,79 2,8,3,1,39 0,1,3 1,0,0,3,11 2,8,1,0,58 2,0,0,3,77 1,0,0,0,15 0,1,9 2,10,0,1,39 2,1,2,0,20 0,1,1 2,10,1,3,52 2,1,0,2,20 1,2,0,0,15 2,1,3,0,39 2,0,3,1,20 2,0,3,0,39 1,3,0,0,60 1,2,0,1,79 2,0,1,3,32 2,0,0,3,10 2,0,1,0,116 2,14,1,3,13 1,4,0,3,80 0,8,9 1,1,0,0,96 2,6,3,1,80 2,0,2,3,80 2,4,2,3,10 1,4,0,0,120 1,9,0,0,60 2,0,2,1,20 2,2,3,1,26 2,2,2,1,80 1,2,0,1,80 2,8,2,3,20 1,1,0,0,60 1,2,0,1,120 1,0,0,3,11 2,0,0,1,39 2,1,0,1,10 2,8,3,2,120 2,0,3,2,77 2,0,3,1,52 2,4,2,0,29 1,0,0,1,120 0,9,9 2,8,0,3,39 2,0,3,1,77 2,0,0,1,13 0,1,11 2,12,0,3,80 2,8,0,2,52 2,1,2,0,77 2,1,0,2,20 2,2,2,1,80 1,1,0,0,78 2,4,1,2,13 1,0,0,0,39 0,8,9 1,0,0,2,15 2,0,1,2,20 1,0,0,0,78 1,0,0,2,80 2,1,0,3,80 1,8,0,3,80 1,2,0,0,30 2,4,3,2,26 1,5,0,0,180 1,2,0,1,79 2,1,1,0,180 2,0,3,2,10 2,10,0,3,120 2,4,3,2,77 2,4,2,3,39 1,8,0,2,20 2,0,2,1,20 2,10,1,3,64 2,6,2,1,39 1,8,0,3,120 0,0,5 1,0,0,0,15 2,0,3,1,77 0,1,4 2,1,1,3,39 1,0,0,2,27 1,8,0,3,20 2,8,2,0,29 2,0,2,0,29 2,2,1,3,10 2,7,2,1,26 2,0,3,1,20 2,4,2,1,120 0,0,9 1,0,0,0,120 2,1,1,0,58 1,0,0,0,117 2,3,3,2,13 2,0,2,1,20 2,10,0,1,26 1,0,0,2,79 1,0,0,0,30 1,4,0,1,40 1,12,0,3,27 2,0,1,3,10 2,3,1,0,96 2,0,1,2,39 1,8,0,3,40 2,9,3,0,29 1,8,0,3,20 1,4,0,0,30 1,5,0,2,40 1,0,0,1,40 0,2,3 2,10,2,3,52 2,0,2,1,120 1,1,0,0,117 2,0,1,3,77 1,2,0,1,79 2,9,2,3,80 2,2,3,1,39 2,0,3,0,15 1,4,0,2,120 1,1,0,0,117 1,2,0,1,120 0,9,9 2,0,1,0,39 2,0,3,0,58 2,6,3,2,120 1,0,0,3,79 2,8,3,1,20 1,2,0,1,79 2,0,1,3,10 2,0,3,1,10 2,0,0,2,10 2,0,1,2,16 1,0,0,1,11 1,1,0,1,80 2,8,3,1,52 2,0,0,1,10 1,2,0,1,79 2,0,3,0,58,1,52 1,8,0,3,52 2,0,2,0,77 1,4,0,2,52 2,0,2,0,15 1,2,0,1,80 2,8,0,2,80 1,1,0,0,117 1,12,0,3,120 1,4,0,0,120 2,8,0,3,77 1,10,0,1,20 1,2,0,2,40 1,5,0,0,120 1,2,0,2,32 2,2,2,1,52 2,6,0,1,52 2,4,0,2,39 2,8,3,0,116 1,2,0,1,120 1,0,0,1,80 2,0,3,1,39 1,0,0,0,60 2,5,2,0,120 2,0,0,3,10 2,0,1,0,120 2,4,0,2,52 1,1,0,0,117 2,0,2,0,29 2,0,0,1,80 2,8,1,3,80 1,1,0,2,27 2,8,2,3,52 1,9,0,0,180 0,2,2 1,3,0,1,120 2,2,3,0,29 1,0,0,1,40 2,8,3,2,39 0,2,10 2,0,1,3,20 2,0,3,0,120 2,0,2,3,52 2,4,0,2,80 2,8,3,0,29,1,39 2,1,3,0,58 0,1,5 2,1,0,3,10 1,12,0,2,27 2,4,0,3,20 1,1,0,1,20 2,0,0,2,39 1,8,0,1,80 2,13,3,0,77 2,2,0,1,77 1,2,0,1,27 2,0,1,2,26 2,3,2,1,80 2,0,1,2,20 2,2,0,1,39 2,4,0,2,26 2,0,0,3,80 1,1,0,0,180 0,2,2 1,4,0,3,40 2,4,0,2,26 0,2,2 1,0,0,0,30 2,8,0,2,26 1,4,0,3,40 1,3,0,1,80 2,0,3,0,15 2,0,2,1,10 2,4,2,0,29 1,0,0,3,120 2,2,1,3,39 2,0,0,3,10 2,4,1,2,20 1,2,0,0,21 1,3,0,1,120 1,0,0,2,11 2,3,0,1,32 1,0,0,3,11 2,0,0,2,52 2,8,3,1,77 1,1,0,0,60 1,2,0,0,39 0,6,6 1,3,0,0,60 2,8,3,0,15 2,4,1,3,10 2,0,2,3,10 0,8,11 1,8,0,0,15 2,0,0,2,52 1,0,0,0,78 2,8,1,3,26 1,0,0,0,48 2,12,2,3,26 2,2,1,0,116 1,0,0,1,80 0,1,1 2,0,0,3,20 1,8,0,3,80 1,4,0,0,30 1,0,0,0,117 2,10,1,2,77 1,0,0,3,20 2,3,1,0,116 1,1,0,0,240 1,2,0,1,80 1,1,0,0,240 2,0,0,1,77 2,0,0,2,39 2,8,1,0,116 2,1,2,3,77 0,0,6 0,8,10 2,0,3,2,77 2,5,0,2,80 2,10,3,0,20 2,1,0,3,13 2,0,2,3,80 2,0,0,2,10,3,77 0,0,1 1,4,0,2,40 2,0,1,2,10 1,12,0,3,120 2,8,0,3,120 2,1,3,0,180 2,4,3,2,52 2,4,0,2,26 1,12,0,2,120 2,4,0,2,39 2,8,0,2,77 2,2,0,1,39 2,0,0,3,10 2,3,0,1,26 2,0,3,1,10 2,0,0,3,20 0,1,3 2,0,2,0,58 2,2,1,2,39 2,0,2,3,20 2,0,1,0,58 2,8,3,2,39 1,0,0,3,11 2,0,2,0,39 2,10,1,2,77 0,5,7 2,1,2,0,58 2,0,1,3,77 2,10,0,3,80 2,2,2,1,26 2,0,0,3,10 2,1,0,2,20 2,0,1,2,20 2,0,0,1,77 1,0,0,1,27 2,0,3,1,77 0,4,12 2,5,0,2,26 1,2,0,1,79 2,2,1,0,15 2,12,3,2,20 2,4,0,2,80 2,2,0,1,52 1,8,0,1,20 1,1,0,0,180 1,2,0,1,80 1,0,0,3,20 0,0,7 2,0,1,2,26 2,1,3,0,39 2,8,3,0,58 2,8,1,0,29 2,4,3,2,80 2,0,2,1,10 2,8,0,3,39 1,4,0,1,20 2,0,0,1,10 1,4,0,2,27 2,0,3,2,39 2,1,2,0,120 1,0,0,1,80 2,0,1,0,29 2,2,2,3,39 2,8,1,3,52 2,0,3,1,39 2,1,0,3,10 0,0,7 0,8,8 1,0,0,0,96 1,1,0,0,120 1,1,0,0,120 1,0,0,0,60 2,0,2,3,20 1,1,0,0,120 2,0,2,0,29 2,1,0,1,39 2,2,1,0,15 1,1,0,0,180 2,0,0,3,10 2,1,2,0,24 1,1,0,0,120 1,4,0,2,80 0,4,6 1,0,0,1,160 2,1,1,0,120 2,4,3,0,120 1,1,0,0,120 2,0,3,1,10 1,0,0,0,48 2,2,2,0,29 0,2,6 1,3,0,0,60 2,10,0,1,26 1,10,0,1,80 1,2,0,1,80 1,0,0,1,11 1,0,0,1,64 2,6,1,2,80 2,9,2,0,58 1,0,0,1,11 1,0,0,0,180 2,4,0,2,120 2,0,0,1,13 1,8,0,3,80 1,2,0,2,11 2,0,3,0,180 2,8,3,0,120 2,2,1,2,120 2,4,2,1,80 0,10,10 0,1,5 2,0,2,0,180'.split(' ').map(x => x.split(',').map(Number));
+  // 点数状況 g から対局の終わりまで n 回進め、seat が1〜4位になる割合を返す。4人とも同じ強さとみなす
+  function finish(g, ended, seat, n, R, KT = KY) {
+    const out = [0, 0, 0, 0]; if (ended) { out[g.rank().indexOf(seat)] = 1; return out; }
+    const up = x => Math.ceil(x / 100) * 100;
+    for (let i = 0; i < n; i++) {
+      const h = Object.assign(Object.create(Game.prototype), g.snapshot());
+      for (let end = false, c = 0; !end && c < 40; c++) {
+        const k = KT[R() * KT.length | 0], dl = h.dealer, at = q => (dl + q) % 4, hb = h.honba * 100, delta = [0, 0, 0, 0]; let r;
+        for (let q = 0; q < 4; q++) if (k[1] >> q & 1 && h.scores[at(q)] >= 1000) { h.scores[at(q)] -= 1000; h.sticks++; }
+        if (!k[0]) {
+          const t = [0, 1, 2, 3].filter(q => k[2] >> q & 1), m = t.length; if (m && m < 4) for (let q = 0; q < 4; q++) delta[at(q)] = t.includes(q) ? 3000 / m : -3000 / (4 - m);
+          r = { type: 'draw', delta, tenpai: t.map(at) };
+        } else {
+          const wins = [];
+          for (let j = 3; j < k.length; j += 2) {
+            const w = k[j], p = k[j + 1] * 100; wins.push({ s: at(w) });
+            if (k[0] === 2) { const v = p + (j === 3 ? hb * 3 : 0); delta[at(w)] += v; delta[at(k[2])] -= v; }
+            else for (let q = 0; q < 4; q++) if (q !== w) { const v = (w === 0 ? up(p / 3) : q === 0 ? p - 2 * up(p / 4) : up(p / 4)) + hb; delta[at(w)] += v; delta[at(q)] -= v; }
+          }
+          delta[wins[0].s] += h.sticks * 1000; h.sticks = 0; r = { type: k[0] === 1 ? 'tsumo' : 'ron', delta, wins };
+        }
+        end = h.settle(r);
+      }
+      out[h.rank().indexOf(seat)] += 1 / n;
+    }
+    return out;
+  }
+  return { finish, KY, rollout, world, tenpaiHand, RED, NAMES, mjai, isYao, doraOf, countOf, uniq, rng, shanten, waits, evalWin, points, Game, cpu, rankDiscards, shape, safety, route };
 })();
 </script>
 <script>
@@ -1104,7 +1136,17 @@ async function simulate(q, rows, onTick) {
 function simStat(q, i) {
   const a = (simMem.get(q)?.[i] || []).filter(Boolean), n = a.length; if (!n) return q.sim?.[i] || null;
   const m = j => a.reduce((t, x) => t + x[j], 0) / n, ev = m(0), w = m(1), d = m(2), sd = Math.sqrt(a.reduce((t, x) => t + (x[0] - ev) ** 2, 0) / n);
-  return { n, ev: Math.round(ev), se: Math.round(sd / Math.sqrt(n)), win: w, deal: d, hit: m(3), draw: m(4), wp: w ? Math.round(a.reduce((t, x) => t + x[1] * x[5], 0) / n / w) : 0, dp: d ? Math.round(a.reduce((t, x) => t + x[2] * x[5], 0) / n / d) : 0 };
+  // 最終順位：各回の順位の割合を平均する
+  const rk = [6, 7, 8, 9].map(m), av = rankOf(rk);
+  return { rk, av, n, ev: Math.round(ev), se: Math.round(sd / Math.sqrt(n)), win: w, deal: d, hit: m(3), draw: m(4), wp: w ? Math.round(a.reduce((t, x) => t + x[1] * x[5], 0) / n / w) : 0, dp: d ? Math.round(a.reduce((t, x) => t + x[2] * x[5], 0) / n / d) : 0 };
+}
+const rankOf = p => p.reduce((t, x, i) => t + x * (i + 1), 0);
+function rankDiff(q, i, j) { // i − j の平均順位の差と標準誤差（小さいほど良い）
+  const A = simMem.get(q)?.[i], B = simMem.get(q)?.[j], v = [];
+  if (!A || !B) return q.rd && q.rd[i + '-' + j] || null;
+  for (let k = 0; k < WORLDS; k++) if (A[k] && B[k]) v.push(rankOf(A[k].slice(6)) - rankOf(B[k].slice(6)));
+  if (v.length < 64) return null; const m = v.reduce((t, x) => t + x, 0) / v.length;
+  return { d: m, se: Math.sqrt(v.reduce((t, x) => t + (x - m) ** 2, 0)) / v.length };
 }
 function simDiff(q, i, j) { // i − j の収支差と標準誤差
   const A = simMem.get(q)?.[i], B = simMem.get(q)?.[j];
@@ -1342,10 +1384,10 @@ function reviewDlg(i, list = revs, back = null) {
   }
   const C = n => q.all.find(x => x[0] === n), face = x => x[0] <= 37 ? `${T(x[2].id)}${x[0] === 37 ? 'リーチ' : ''}` : `${IDX(x[0])}${x[2] && x[2].tiles ? row(x[2].tiles) : ''}`, nm = n => n === 37 ? 'リーチ' : IDX(n);
   let rows = [...new Set([...q.all.slice(0, 4).map(x => x[0]), q.mi, ...Object.keys(q.sim || {}).map(Number)])].filter(C), A = q.mi, B = q.bi === q.mi ? (q.all.find(x => x[0] !== q.mi) || [q.mi])[0] : q.bi, msg = '';
-  el.innerHTML = `${top}<div id="cEx" class="ex"></div><div><h3>候補の比較</h3><table class="cmp"><thead><tr><th>候補</th><th>推奨度</th><th>和了</th><th>放銃</th><th>局収支</th></tr></thead><tbody id="cRows"></tbody></table><p class="fine" id="cMsg" role="status"></p></div>
+  el.innerHTML = `${top}<div id="cEx" class="ex"></div><div><h3>候補の比較</h3><table class="cmp"><thead><tr><th>候補</th><th>推奨度</th><th>和了</th><th>放銃</th><th>局収支</th><th>順位</th></tr></thead><tbody id="cRows"></tbody></table><p class="fine" id="cMsg" role="status"></p></div>
     <details id="cAdd"><summary>ほかの候補を加える</summary><div class="add" id="cMore"></div></details>
     <div class="fact" id="cFact"></div><p class="say2" id="cSay"></p>
-    <details><summary>数字の見方</summary><p class="fine">推奨度はMortalの評価値を比率に直したもの。Mortalは「局のあとの順位点がどれだけ良くなるか」を学習していて、和了率そのものは出しません。和了・放銃・局収支は、見えていない牌を配り直して局の終わりまで打つ計算を${WORLDS}回くり返した値です。計算中の打ち手はMortalより単純なCPUなので、細かい差より大きな傾向を見てください。局収支は点数の期待値で、順位の損得は含みません。Mortalは理由を出力しないため、解説は牌の形・安全度・計算結果と、条件を変えて聞き直した結果から組み立てています。</p></details>${nav}`;
+    <details><summary>数字の見方</summary><p class="fine">推奨度はMortalの評価値を比率に直したもの。Mortalは「局のあとの順位点がどれだけ良くなるか」を学習していて、和了率そのものは出しません。和了・放銃・局収支は、見えていない牌を配り直して局の終わりまで打つ計算を${WORLDS}回くり返した値です。計算中の打ち手はMortalより単純なCPUなので、細かい差より大きな傾向を見てください。局収支はこの局だけの点数の期待値です。順位は、そのあと残りの局を最後まで進めた時の平均順位で、小さいほど良い値です。残りの局はMortal同士の対局754局の結果から引き、4人が同じ強さとみなします。点差に合わせた打ち方の変化は含みません。Mortalは理由を出力しないため、解説は牌の形・安全度・計算結果と、条件を変えて聞き直した結果から組み立てています。</p></details>${nav}`;
   wire();
   const talk = () => {
     const sim = Object.fromEntries([...rows, q.bi].map(n => [n, simStat(q, n)]).filter(x => x[1] && x[1].n >= 64)), d = coach(q, sim), bk = bookFor(q, d), chg = (q.ifs || []).filter(y => /変わります/.test(y));
@@ -1354,10 +1396,10 @@ function reviewDlg(i, list = revs, back = null) {
   };
   const paint = () => {
     talk(); const st = Object.fromEntries(rows.map(n => [n, simStat(q, n)])), ok = rows.filter(n => st[n]), mx = ok.length > 1 ? Math.max(...ok.map(n => st[n].ev)) : null;
-    $('cRows').innerHTML = rows.map(n => { const x = C(n), s = st[n]; return `<tr data-n="${n}" class="${n === A ? 'a' : n === B ? 'b' : ''}"><td>${face(x)}${n === q.mi ? '<span class="tag">自分</span>' : n === q.bi ? '<span class="tag m">M</span>' : ''}</td><td>${pc(x[1])}</td>${s ? `<td>${p1(s.win)}</td><td>${p1(s.deal)}</td><td class="${s.ev === mx ? 'top' : ''}">${sgn(s.ev)}</td>` : '<td>…</td><td>…</td><td>…</td>'}</tr>`; }).join('');
+    $('cRows').innerHTML = rows.map(n => { const x = C(n), s = st[n]; return `<tr data-n="${n}" class="${n === A ? 'a' : n === B ? 'b' : ''}"><td>${face(x)}${n === q.mi ? '<span class="tag">自分</span>' : n === q.bi ? '<span class="tag m">M</span>' : ''}</td><td>${pc(x[1])}</td>${s ? `<td>${p1(s.win)}</td><td>${p1(s.deal)}</td><td class="${s.ev === mx ? 'top' : ''}">${sgn(s.ev)}</td><td>${s.rk ? s.av.toFixed(2) : '…'}</td>` : '<td>…</td><td>…</td><td>…</td><td>…</td>'}</tr>`; }).join('');
     const n = Math.min(...rows.map(n => st[n] ? st[n].n : 0));
     $('cMsg').textContent = msg || (n < WORLDS ? `計算中 ${n} / ${WORLDS}回` : `${WORLDS}回の計算結果。行を押すと下の比較に入ります。`);
-    const card = (n, c) => { const f = q.cf[n], s = st[n], sp = q.sp && q.sp[C(n)[3]]; return `<div class="${c}"><b>${nm(n)}${n === 37 ? `（${IDX(C(n)[3])}）` : ''}</b>${f && f.uke != null ? `${SH(f.sh)}・受け入れ${f.n}種${f.uke}枚${f.ws.length ? `<br>待ち ${f.ws.map(w => `${NAMES[w[0]]}${w[1]}枚`).join(' ')}` : ''}${f.safe.map(z => `<br>${WHO[z[0]]}の${z[3] ? 'リーチ' : '仕掛け'}に ${z[1]}`).join('')}` : f ? SH(f.sh) : ''}${s ? `${f && f.uke != null ? `<br>今切って当たる率 ${(s.hit * 100).toFixed(1)}%` : ''}<br>和了時 平均${s.wp}点<br>放銃時 平均${s.dp}点<br>流局 ${p1(s.draw)}` : ''}${sp ? `<br>他家なしの和了率 ${p1(sp[1])}` : ''}</div>`; };
+    const card = (n, c) => { const f = q.cf[n], s = st[n], sp = q.sp && q.sp[C(n)[3]]; return `<div class="${c}"><b>${nm(n)}${n === 37 ? `（${IDX(C(n)[3])}）` : ''}</b>${f && f.uke != null ? `${SH(f.sh)}・受け入れ${f.n}種${f.uke}枚${f.ws.length ? `<br>待ち ${f.ws.map(w => `${NAMES[w[0]]}${w[1]}枚`).join(' ')}` : ''}${f.safe.map(z => `<br>${WHO[z[0]]}の${z[3] ? 'リーチ' : '仕掛け'}に ${z[1]}`).join('')}` : f ? SH(f.sh) : ''}${s ? `${f && f.uke != null ? `<br>今切って当たる率 ${(s.hit * 100).toFixed(1)}%` : ''}<br>和了時 平均${s.wp}点<br>放銃時 平均${s.dp}点<br>流局 ${p1(s.draw)}${s.rk ? `<br>最終順位 平均${s.av.toFixed(2)}位<br>トップ${p1(s.rk[0])}・ラス${p1(s.rk[3])}` : ''}` : ''}${sp ? `<br>他家なしの和了率 ${p1(sp[1])}` : ''}</div>`; };
     $('cFact').innerHTML = A === B ? card(A, 'a') : card(A, 'a') + card(B, 'b');
     const a = st[A], b = st[B], d = a && b && simDiff(q, B, A); let t = '';
     if (A !== B && d && n >= 64) {
@@ -1366,7 +1408,12 @@ function reviewDlg(i, list = revs, back = null) {
       t += `${nm(B)}は${nm(A)}に比べ、和了率${dp(b.win - a.win)}、放銃率${dp(b.deal - a.deal)}。`;
       if (near && Math.abs(b.deal - a.deal) >= .06) t += `ただし放銃率の差は大きく、失点を避けたい点数状況なら${nm(b.deal < a.deal ? B : A)}が有利です。`;
       if (!near && Math.abs(d.d) < 400) t += '400点未満の差は、場況でひっくり返る程度です。';
-      if (!near && Math.abs(C(hi)[1] - C(lo)[1]) > .3 && C(hi)[1] < C(lo)[1]) t += 'Mortalの推奨とは逆の結果です。Mortalは順位まで見ますが、この計算は1局の点数だけを見ています。計算の打ち手が単純なことも影響します。';
+      if (!near && Math.abs(C(hi)[1] - C(lo)[1]) > .3 && C(hi)[1] < C(lo)[1]) t += 'Mortalの推奨とは逆の結果です。順位の列も合わせて見てください。計算の打ち手が単純なことも影響します。';
+    }
+    const rd = A !== B && n >= 64 && rankDiff(q, B, A);
+    if (rd && a.rk && b.rk) {
+      const x = Math.abs(rd.d), e = 2 * rd.se, pt = (k, l) => `${l}率${nm(A)}${p1(a.rk[k])}・${nm(B)}${p1(b.rk[k])}`;
+      t += x < e ? `最終順位の差は平均${x.toFixed(3)}位で、これも誤差（±${e.toFixed(3)}位）の範囲です。` : `最終順位は${nm(rd.d < 0 ? B : A)}が平均${x.toFixed(3)}位良い見積もりです（誤差±${e.toFixed(3)}位、${pt(0, 'トップ')}、${pt(3, 'ラス')}）。`;
     }
     $('cSay').hidden = !t; $('cSay').textContent = t;
     const more = q.all.filter(x => !rows.includes(x[0])); $('cAdd').hidden = !more.length; $('cMore').innerHTML = more.map(x => `<button data-n="${x[0]}" aria-label="${nm(x[0])}を加える">${face(x)}</button>`).join('');
@@ -1374,11 +1421,11 @@ function reviewDlg(i, list = revs, back = null) {
   const go = async () => {
     msg = ''; paint(); let last = 0;
     const done = await simulate(q, rows, () => { if (Date.now() - last > 250) { last = Date.now(); paint(); } }), cur = simJob;
-    if (done) { q.sim = Object.fromEntries(rows.map(n => [n, simStat(q, n)])); keepRev(q); paint(); } else if (cur === simJob && dlg === dlgNo && rows.some(n => !simStat(q, n))) { msg = 'この場面は計算できませんでした。'; paint(); }
+    if (done) { q.sim = Object.fromEntries(rows.map(n => [n, simStat(q, n)])); q.rd = {}; for (const i of rows) for (const j of rows) if (i !== j) q.rd[i + '-' + j] = rankDiff(q, i, j); keepRev(q); paint(); } else if (cur === simJob && dlg === dlgNo && rows.some(n => !simStat(q, n))) { msg = 'この場面は計算できませんでした。'; paint(); }
   };
   $('cRows').onclick = e => { const r = e.target.closest('tr'); if (!r) return; const n = +r.dataset.n; if (n === A || n === B) { if (A !== B) [A, B] = [B, A]; } else B = n; paint(); };
   $('cMore').onclick = e => { const b = e.target.closest('button'); if (!b) return; const n = +b.dataset.n; rows.push(n); B = n; if (q.sim && !simMem.get(q)) q.sim = null; go(); };
-  if (q.sim && rows.every(n => q.sim[n])) paint(); else go();
+  if (q.sim && rows.every(n => q.sim[n] && q.sim[n].rk)) paint(); else go();
   // 条件を1つだけ変えてMortalに聞き直す
   (async () => {
     const lg = store.get('lg.' + q.lg); if (!q.ifs && M && lg && q.all.length > 1) {

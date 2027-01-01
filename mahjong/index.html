@@ -41,7 +41,10 @@ h1,h2,h3,p{margin:0}
 .river{position:absolute;left:33.6cqw;top:67.4cqw;--w:5.2cqw;display:grid;gap:.45cqw}
 .river .row{gap:.3cqw;height:7.1cqw}
 .river .called{opacity:.28}.river .giri{filter:brightness(.84)}
-.river .last{outline:.6cqw solid var(--go);outline-offset:-.1cqw}
+.river .rec{outline:.65cqw solid #ff9d3c;outline-offset:-.1cqw}
+.river .last{outline:.8cqw solid var(--go);outline-offset:0;z-index:1}
+.river .new{animation:put .2s ease-out}@keyframes put{from{translate:0 70%;scale:1.5;opacity:.3}}
+@media(prefers-reduced-motion:reduce){.river .new{animation:none}}
 .hand{position:absolute;left:11cqw;right:10cqw;bottom:1.4cqw;display:flex;align-items:flex-end;justify-content:center;gap:2cqw;--w:3.5cqw}
 .hand .melds{--w:4.1cqw}
 .melds{display:flex;gap:1.4cqw;align-items:flex-end}
@@ -82,7 +85,7 @@ h1,h2,h3,p{margin:0}
 .why{margin:0;padding-left:1.2em;display:grid;gap:6px}
 .fact{display:grid;grid-template-columns:1fr 1fr;gap:10px}.fact div{background:#f3e2d2;border-radius:10px;padding:10px;font-size:14px}.fact b{display:block;font-size:16px}
 .nav{display:grid;grid-template-columns:1fr 1fr;gap:10px}.btn:disabled{opacity:.4}
-.list{display:grid;gap:6px}.list button{text-align:left;background:#f3e2d2;border-radius:10px;padding:10px 12px;min-height:44px}
+.list{display:grid;gap:6px}.list b{display:block}.list button{text-align:left;background:#f3e2d2;border-radius:10px;padding:10px 12px;min-height:44px}
 .file{position:relative;overflow:hidden}.file input{position:absolute;inset:0;opacity:0;font-size:60px}
 #veil2{z-index:30}
 .cmp{font-size:14px}.cmp td,.cmp th{padding:6px 3px;white-space:nowrap}.cmp tbody tr{cursor:pointer}.cmp td:first-child{display:flex;align-items:center;gap:6px;--w:22px}.cmp tr.a{background:#f3dcc8}.cmp tr.b{background:#d9ecef}.cmp small{font-size:13px;color:#7b4c55}.cmp .top{font-weight:800;color:#0c6b83}
@@ -92,6 +95,7 @@ h1,h2,h3,p{margin:0}
 .say2{background:#f3e2d2;border-radius:10px;padding:10px 12px}
 .oh{display:grid;gap:10px}.oh>div{display:grid;gap:4px}.oh .won{gap:4px 8px}.oh .row{gap:1px}.oh p{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;--w:20px}
 .ev{display:grid;gap:14px}.cats .bar{grid-template-columns:150px 1fr 44px}.cats small{display:block;font-size:13px;color:#7b4c55}.ks td:first-child{display:table-cell}
+.ex{display:grid;gap:10px;background:#f3e2d2;border-radius:12px;padding:14px}.ex .hd{font-size:19px;font-weight:800;line-height:1.4}.ex .why{gap:7px}.ex .nx,.ex .bk{background:#fff6e9;border-radius:8px;padding:10px 12px}.ex .nx b,.ex .bk b{display:block;font-size:13px;color:#b3223a}.ex .bk b{color:#0c6b83}.tl{display:inline-flex;gap:1px;vertical-align:middle;--w:20px;align-items:center}
 .kpi{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.kpi div{background:#f3e2d2;border-radius:10px;padding:8px 10px;font-size:13px;color:#7b4c55}.kpi b{display:block;font-size:20px;color:#35121b;font-variant-numeric:tabular-nums}
 .book{border-radius:10px;background:#f3e2d2;padding:10px 12px;font-size:15px}.book small{display:block;font-size:13px;color:#7b4c55}
 #tools{display:flex;gap:6px;justify-content:center}
@@ -874,6 +878,7 @@ function meldHTML(m, s) {
 
 // ---------- 対局画面 ----------
 let G = null, token = 0, ask = null, lifted = null, riichiMode = false, naki = true, replay = [], log = [], ver = 2, mjLog = [], TB = null, revs = [], pend = [], seed = 0, says = {}, open = null;
+const recent = new Set(); let fresh = null, nextAt = 0, seatOld = [];
 const live = () => !replay.length;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const roundName = g => `${WIND(g.roundWind)}${g.round % 4 + 1}局`;
@@ -883,11 +888,13 @@ function draw() {
   $('dora').innerHTML = g.indicators.map(i => T(i)).join('');
   $('info').textContent = `${g.honba}本場　供託 ${g.sticks}`;
   $('mid').innerHTML = `<b>${roundName(g)}</b><span>残り ${g.live.length}</span>`;
-  $('seats').innerHTML = [0, 1, 2, 3].map(s => {
+  // 変わった席だけを描き直す（全体を毎回作り直すと、ちらついて目で追えない）
+  if ($('seats').childElementCount !== 4) { $('seats').innerHTML = '<div style="display:contents"></div>'.repeat(4); seatOld = []; }
+  [0, 1, 2, 3].map(s => {
     const p = g.P[s], rows = [[], [], []];
     p.river.forEach((r, i) => {
       const last = g.lastOut && g.lastOut.s === s && i === p.river.length - 1 && !r.called;
-      rows[Math.min(2, i / 6 | 0)].push(T(r.id, `${r.riichi ? 'side' : ''} ${r.called ? 'called' : ''} ${r.giri ? 'giri' : ''} ${last ? 'last' : ''}`));
+      rows[Math.min(2, i / 6 | 0)].push(T(r.id, `${r.riichi ? 'side' : ''} ${r.called ? 'called' : ''} ${r.giri ? 'giri' : ''} ${last ? 'last' : recent.has(r) ? 'rec' : ''} ${r === fresh ? 'new' : ''}`));
     });
     const shown = open && open.includes(s), con = s === 0 ? '' : `<span class="row">${p.hand.map(i => shown ? T(i) : T(null)).join('')}</span>`;
     return `<div class="seat s${s} ${g.turn === s ? 'on' : ''}" style="--r:${[0, -90, 180, 90][s]}deg">
@@ -895,7 +902,8 @@ function draw() {
       <div class="river">${rows.map(r => `<div class="row">${r.join('')}</div>`).join('')}</div>
       <div class="hand">${con}<div class="melds">${p.melds.map(m => meldHTML(m, s)).join('')}</div></div>
       ${says[s] ? `<div class="say">${says[s]}</div>` : ''}</div>`;
-  }).join('');
+  }).forEach((h, s) => { if (h !== seatOld[s]) $('seats').children[s].innerHTML = seatOld[s] = h; });
+  fresh = null;
   drawMe();
 }
 function drawMe() {
@@ -1045,29 +1053,29 @@ const keepRev = q => { const i = revs.indexOf(q); if (i >= 0) store.set('rv.' + 
 const loadRevs = () => { const n = store.get('rvn'); return n == null ? store.get('rev', []) : [...Array(n).keys()].map(i => store.get('rv.' + i)).filter(Boolean); };
 const clearRevs = () => { try { for (const k of Object.keys(localStorage)) if (/^mj\.(rv\.|rvn$|rvd$|rev$|lg\.)/.test(k)) localStorage.removeItem(k); } catch { /* 保存できない環境 */ } };
 // 書籍カード：端末から読み込んだものを優先し、なければ同じ場所に置かれた notes.json を使う
-const NKEYS = 'turn riichi threat t sh canReach waitKinds honorWait closed last rank best myHonor bestHonor myDora bestDora myDanger bestDanger slow fast'.split(' ');
+const NKEYS = 'shA back less pen turn riichi threat t sh canReach waitKinds honorWait closed last rank best myHonor bestHonor myDora bestDora myDanger bestDanger slow fast'.split(' ');
 const esc = x => String(x).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
-const okCard = c => c && typeof c.text === 'string' && typeof c.src === 'string' && Array.isArray(c.when) && c.when.every(w => { const m = String(w).match(/^(\w+)(>=|<=|=)(-?\d+)$/); return m && NKEYS.includes(m[1]); });
-let notes = store.get('notes', []), nMsg = '';
-const paintN = () => { $('bkBtn').textContent = notes.length ? `書籍カード：${notes.length}枚` : '書籍カード'; };
+const okCard = c => c && typeof c.text === 'string' && typeof c.src === 'string' && Array.isArray(c.theme) && c.theme.every(t => TH[t]) && Array.isArray(c.when) && c.when.every(w => { const m = String(w).match(/^(\w+)(>=|<=|=)(-?\d+)$/); return m && NKEYS.includes(m[1]); });
+let notes = [], nMsg = '', nOld = false;
+const loadNotes = () => { const l = store.get('notes', []); notes = l.filter(okCard); nOld = l.length > 0 && !notes.length; if (nOld) nMsg = '前の形式のカードです。新しいファイルに入れ替えてください。'; };
+const paintN = () => { $('bkBtn').textContent = notes.length ? `書籍カード：${notes.length}枚` : nOld ? '書籍カード：要入替' : '書籍カード'; };
 const sideNotes = () => fetch('./notes.json').then(r => r.ok ? r.json() : null).then(j => { if (j && !notes.length) { notes = j.cards.filter(okCard); paintN(); } }).catch(() => { });
-sideNotes(); paintN();
 function notesDlg() {
   const mine = store.get('notes', []).length, by = {}; for (const c of notes) (by[c.src] ??= []).push(c);
-  $('card2').innerHTML = `<h2>書籍カード</h2><p>本の要点を場面ごとにまとめたカードです。打牌の解説で、条件に合うカードを表示します。</p><p role="status"><b>${nMsg || (notes.length ? `${notes.length}枚を使っています。` : 'まだ読み込まれていません。')}</b></p>
+  $('card2').innerHTML = `<h2>書籍カード</h2><p>本の数字や基準を、あなたの打牌の解説に足すためのカードです。Mortalと差があった時だけ、論点が合う1枚を、その局面の数字を入れて表示します。</p><p role="status"><b>${nMsg || (notes.length ? `${notes.length}枚を使っています。` : 'まだ読み込まれていません。')}</b></p>
     <label class="btn go file">${notes.length ? '別のカードに入れ替える' : 'カードのファイルを選ぶ'}<input type="file" id="nFile"></label>
-    ${Object.entries(by).map(([k, l]) => `<details><summary>${esc(k)}（${l.length}枚）</summary><div class="list">${l.map(c => `<div class="book">${esc(c.text)}</div>`).join('')}</div></details>`).join('')}
+    ${Object.entries(by).map(([k, l]) => `<details><summary>${esc(k)}（${l.length}枚）</summary><div class="list">${l.map(c => `<div class="book"><b>${c.theme.map(t => TH[t][0]).join('・')}</b>${esc(c.text).replace(/\{[AB]\}/g, m => m === '{A}' ? '自分の牌' : 'Mortalの牌').replace(/\{\w+\}/g, '◯')}</div>`).join('')}</div></details>`).join('')}
     ${mine ? '<button id="nDel" class="btn">読み込んだカードを端末から消す</button>' : ''}<p class="fine">カードは端末の中だけに保存し、外へ送りません。一度読み込めば圏外でも使えます。PDFをそのまま読み込むことはできません。</p><button id="c2" class="btn">閉じる</button>`;
   nMsg = ''; $('veil2').hidden = false; $('c2').onclick = () => { $('veil2').hidden = true; };
   $('nFile').onchange = async e => {
     const f = e.target.files[0]; if (!f) return;
     try {
       const a = f.size < 2e6 && JSON.parse(await f.text()).cards, l = Array.isArray(a) ? a.filter(okCard) : []; if (!l.length) throw 0;
-      notes = l; store.set('notes', l); nMsg = `${l.length}枚を読み込みました。${a.length > l.length ? `形式が合わない${a.length - l.length}枚は除きました。` : ''}${store.get('notes', []).length === l.length ? '' : '端末に保存できなかったため、次回も選び直しが必要です。'}`;
+      notes = l; nOld = false; store.set('notes', l); nMsg = `${l.length}枚を読み込みました。${a.length > l.length ? `形式が合わない${a.length - l.length}枚は除きました。` : ''}${store.get('notes', []).length === l.length ? '' : '端末に保存できなかったため、次回も選び直しが必要です。'}`;
     } catch { nMsg = '読み込めませんでした。書籍カードのファイル（.json）を選んでください。'; }
     paintN(); notesDlg();
   };
-  if (mine) $('nDel').onclick = () => { store.set('notes', null); notes = []; nMsg = '端末から消しました。'; paintN(); sideNotes(); notesDlg(); };
+  if (mine) $('nDel').onclick = () => { store.set('notes', null); notes = []; nOld = false; nMsg = '端末から消しました。'; paintN(); sideNotes(); notesDlg(); };
 }
 
 // ---------- シミュレーション（別スレッド） ----------
@@ -1117,7 +1125,7 @@ function context(g, o) {
   const th = [1, 2, 3].filter(s => g.P[s].riichi || g.P[s].melds.length >= 3);
   const fact = (id, ms = p.melds) => {
     const f = MJ.shape(g, 0, id), ws = f.sh === 0 ? g.waitsOf(0, id) : [], k = K(id);
-    return { ...f, n: f.acc.length, acc: f.acc.slice(0, 14), ws: ws.map(w => [w, 4 - v[w]]), fur: ws.length ? g.isFuriten(0, ws) || ws.includes(k) : false, dora: g.doraKinds.includes(k) || RED.has(id),
+    return { ...f, n: f.acc.length, acc: f.acc, ws: ws.map(w => [w, 4 - v[w]]), fur: ws.length ? g.isFuriten(0, ws) || ws.includes(k) : false, dora: g.doraKinds.includes(k) || RED.has(id),
       safe: th.map(s => [s, ...MJ.safety(g, s, k, v), !!g.P[s].riichi]) };
   };
   if (o.type === 'turn') for (const id of o.discards) cards[act2idx({ a: 'discard', id })] = fact(id);
@@ -1134,38 +1142,159 @@ function context(g, o) {
     head: `${roundName(g)} ${g.honba}本場 ${p.river.length + 1}巡目`, dora: g.indicators.slice(),
     rankText: last ? `オーラスで現在${rk + 1}位。` + (rk ? `1つ上の${WHO[ro[rk - 1]]}と${g.scores[ro[rk - 1]] - g.scores[0]}点差。` : `2位の${WHO[ro[1]]}に${g.scores[0] - g.scores[ro[1]]}点リード。`) : '' };
 }
-function explain(x, me, best, rid) {
-  const w = [], c = x.cards, disc = i => i <= 37, same = me.i === best.i, F = y => c[y.d];
-  if (disc(me.i) && disc(best.i)) {
-    const a = F(me), b = F(best);
-    if (best.i === 37 || me.i === 37) {
-      const r = best.i === 37 ? b : a;
-      if (r.ws.length) w.push(`リーチするなら待ちは${r.ws.map(([k, n]) => `${NAMES[k]}（残り${n}枚）`).join('・')}、合計${r.ws.reduce((t, y) => t + y[1], 0)}枚。${r.fur ? 'ただしフリテンです。' : ''}`);
-      if (!same) w.push(best.i === 37 ? 'リーチで打点を上げ、相手を降ろす価値を高く見た選択と読めます。' : 'リーチして手を固定するより、手変わりや守備の余地を残す選択と読めます。');
+// ---------- 解説文の組み立て ----------
+// 2つの手の違いを、牌姿・安全度・計算結果の事実から1つの論点に絞る。Mortal 自身は理由を出力しない
+const TH = {
+  win: ['和了逃し', '和了れる時は、まず和了る。'],
+  push: ['リーチに危険牌', ''], pushcall: ['仕掛けに危険牌', '3つ鳴いた相手は聴牌と考え、無筋を切る前に自分の手の遠さを確かめる。'],
+  fold: ['降りすぎ', '降りる前に、聴牌までの近さと受け入れ枚数を確かめる。近くて形が良ければ押す価値がある。'],
+  back: ['手を遠ざけた', '切る前に「これを切ると聴牌まであと何枚か」を数える。遠ざかる牌は、安全や打点の理由がある時だけ切る。'],
+  uke: ['受け入れを減らした', '聴牌までの遠さが同じなら、受け入れ枚数の多いほうから考える。'],
+  dora: ['ドラを手放した', 'ドラは、使える形を先に探す。使えないと決めてから手放す。'],
+  yaku: ['役牌の対子を崩した', '役牌の対子は、鳴いても役になる。ほかに弱い形があるうちは崩さない。'],
+  route: ['役の道を狭めた', '枚数だけでなく「この手は何の役で和了るか」を決めてから切る。'],
+  keep: ['安全牌を先に手放した', '中盤からは、2人以上に通る牌を1枚残しておく。リーチが来てから探すと間に合わない。'],
+  honor: ['字牌の整理が遅れた', '使わない字牌は、相手が重ねる前の早い巡目に切る。'],
+  mid: ['伸びる牌を切った', '孤立牌どうしなら、3〜7の牌を残す。両隣がくっついて良い形になりやすい。'],
+  noreach: ['リーチしなかった', '門前で聴牌したら、まずリーチを考える。かけない理由を言えない時はかける。'],
+  reach: ['早まったリーチ', 'リーチの前に、待ちの残り枚数・打点・点数状況を確かめる。'],
+  reachtile: ['宣言牌の選択', '宣言牌は、残り枚数の多い待ちになるほうを選ぶ。'],
+  overcall: ['鳴きすぎ', '鳴く前に「役は何か」「聴牌に近づくか」「安全牌は残るか」の3つを確かめる。'],
+  nocall: ['鳴き逃し', '役が決まっていて手が進むなら鳴く。迷いやすい牌は、出る前に鳴くかどうかを決めておく。'],
+  callkind: ['鳴き方の選択', '鳴いたあとに残る形を比べてから、鳴き方を選ぶ。'], kan: ['カンの判断', 'カンはドラを増やすが、相手の打点も上げる。自分が先に和了れる時だけする。'],
+  next: ['次の形が弱くなる', '枚数が近い時は、次の牌を引いたあとに残る形で比べる。聴牌した時に両面が残るほうを選ぶ。'],
+  weak: ['弱い形を残した', '余った牌は、孤立牌 → 辺張 → 嵌張の順に外すのが基本。両面と対子は後に残す。'],
+  wind: ['字牌を切る順番', '字牌どうしは「自分の役になるか」「場に何枚見えているか」を見て順番を決める。'],
+  edge: ['端の牌の整理', '手なりで字牌から切らず、周りに牌のない1・9と、重なれば役になる字牌を比べる。'],
+  near: ['ドラの受けを狭めた', 'ドラの近くの牌は、ドラを引いた時に使える形になる。ほかに余りがあるうちは残す。'],
+  retreat: ['守りの準備が遅れた', '降りる時は、通る牌の中でも先に危なくなる数牌から切り、字牌や全員に通る牌を後に残す。'],
+  none: ['小さな違い', ''],
+};
+const tn = i => i < 34 ? NAMES[i] : i < 37 ? '赤五' + '萬筒索'[i - 34] : IDX(i), kindOf = i => i < 34 ? i : (i - 34) * 9 + 4;
+// 手の中でその牌が果たしている役割
+function roleOf(c, k) {
+  const n = k % 9, h = d => k < 27 && n + d >= 0 && n + d < 9 && c[k + d] > 0;
+  if (c[k] >= 3) return '暗刻'; if (c[k] === 2) return '対子'; if ((h(-2) && h(-1)) || (h(-1) && h(1)) || (h(1) && h(2))) return '順子の一部';
+  if (h(1) || h(-1)) { const a = h(1) ? n : n - 1; return a === 0 || a === 7 ? '辺張' : '両面の形'; } return h(2) || h(-2) ? '嵌張' : '孤立牌';
+}
+const RANK = { 孤立牌: 0, 辺張: 1, 嵌張: 2, 対子: 3, 両面の形: 4, 順子の一部: 5, 暗刻: 6 };
+// 1枚進んだあとに残る形：受け入れ枚数の平均と、聴牌なら5枚以上の待ちになる割合（1〜2向聴だけ）
+const nextMem = new WeakMap();
+function nextShape(q, id, f) {
+  if (!f || f.sh < 1 || f.sh > 2 || !f.acc) return null;
+  const mem = nextMem.get(q) || {}; nextMem.set(q, mem); if (mem[id] !== undefined) return mem[id];
+  const v = seenIn(q), c = MJ.countOf(q.hand), m = q.melds.length; c[kindOf(id)]--; let w = 0, sum = 0, good = 0;
+  for (const t of f.acc) {
+    const rem = 4 - v[t]; if (rem <= 0) continue; c[t]++; v[t]++; let best = 0;
+    for (let d = 0; d < 34; d++) if (c[d]) { c[d]--; if (MJ.shanten(c, m) === f.sh - 1) { let u = 0; for (let k = 0; k < 34; k++) if (v[k] < 4) { c[k]++; if (MJ.shanten(c, m) < f.sh - 1) u += 4 - v[k]; c[k]--; } if (u > best) best = u; } c[d]++; }
+    c[t]--; v[t]--; w += rem; sum += rem * best; if (best >= 5) good += rem;
+  }
+  return mem[id] = w ? { avg: sum / w, good: good / w } : null;
+}
+// 自分から見えている枚数
+function seenIn(q) { const v = MJ.countOf(q.hand.concat(q.V.ind)); for (const p of q.V.pl) { for (const m of p.melds) for (const t of m.tiles) v[K(t)]++; for (const r of p.river) if (!r[3]) v[K(r[0])]++; } return v; }
+function coach(q, sim = {}) {
+  const same = q.grade === 0 || (q.mi === q.bi && q.mi !== 37), ai = same ? (q.all.find(x => x[0] !== q.bi) || [q.bi])[0] : q.mi, bi = q.bi;
+  const X = n => q.all.find(x => x[0] === n), da = X(ai)[3], db = X(bi)[3], a = q.cf[ai] || {}, b = q.cf[bi] || {}, V = q.V, sa = sim[ai], sb = sim[bi], n = V.pl[0].river.length + 1;
+  const ids = q.hand, c = MJ.countOf(ids), mel = q.melds.flatMap(m => m.tiles), dk = V.ind.map(i => MJ.doraOf(K(i))), dl = (V.start + V.round) % 4, val = k => k >= 31 || k === 27 + (V.round >> 2) || k === 27 + (4 - dl) % 4;
+  const A = tn(ai === 37 ? da : ai), B = tn(bi === 37 ? db : bi), ka = kindOf(da), kb = kindOf(db), why = [], out = (t, head, next = TH[t][1]) => ({ t, title: TH[t][0], head, why: why.filter(Boolean), next, A, B, a, b, sa, sb, ai, bi, n, same });
+  const now = () => MJ.shanten(c, q.melds.length), pct = x => (x * 100).toFixed(x < .1 ? 1 : 0) + '%', tl = l => `<span class="tl">${l.slice(0, 9).map(k => TK(k)).join('')}${l.length > 9 ? 'ほか' : ''}</span>`;
+  // 計算の数字は、結論を支える向きで、誤差より大きい差がある時だけ理由に使う（全部の数字は表にある）
+  const big = (x, y) => x - y >= Math.max(.03, 2 * Math.sqrt((x * (1 - x) + y * (1 - y)) / Math.min(sa.n, sb.n)) * .7);
+  const wins = () => sa && sb && big(sb.win, sa.win) && `局の終わりまで打つ計算では、和了率が${A}の${pct(sa.win)}から${B}の${pct(sb.win)}に上がります。`;
+  const deals = () => sa && sb && big(sa.deal, sb.deal) && `局の終わりまで打つ計算では、放銃率が${A}の${pct(sa.deal)}から${B}の${pct(sb.deal)}に下がります。`;
+  const worth = () => sa && sb && sa.win >= .05 && sb.win >= .05 && sb.wp >= sa.wp * 1.2 && `和了れた時の平均は、${A}の${sa.wp}点に対して${B}は${sb.wp}点です。`;
+  const odds = () => { why.push(deals(), worth()); return wins(); };
+  if (bi === 43) return out('win', same ? '和了で正解です。' : '和了れる場面でした。');
+  if (ai === 42 || bi === 42 || ai === 44 || bi === 44) { why.push(wins()); return out(ai === 42 || bi === 42 ? 'kan' : 'none', `${B}を選ぶ場面です。`); }
+  // 鳴き
+  if (q.call) {
+    const call = bi === 45 ? a : b, nm = IDX(bi === 45 ? ai : bi), s0 = now(), up = call.sh < s0;
+    const yk = { yakuhai: '役牌が確定しています。', tanyao: 'タンヤオで和了れる形です。', closed: '' }[call.route] ?? (call.route ? '混一色を狙える形です。' : '');
+    if (call.sh != null) why.push(`今は${SH(s0)}。${nm}すると${up ? SH(call.sh) + 'に進みます' : SH(call.sh) + (bi === 45 ? 'のままで、手は進みません' : 'のままですが、待ちや役が変わります')}。`);
+    if (bi === 45) {
+      why.push(yk ? '' : (call.sh != null ? '鳴いたあと、和了に必要な役がはっきりしません。' : ''), q.melds.length ? '' : '鳴くとリーチができなくなります。', odds());
+      return out('overcall', `${nm}せずに見送る場面です。`);
     }
-    if (me.d !== best.d) {
-      const safer = Math.max(0, ...b.safe.map(y => y[2])) - Math.max(0, ...a.safe.map(y => y[2])), slow = b.sh > a.sh || (b.sh === a.sh && b.uke < a.uke), fast = b.sh < a.sh || (b.sh === a.sh && b.uke > a.uke);
-      if (b.sh !== a.sh) w.push(`打牌後は、${IDX(me.d)}が${SH(a.sh)}、${IDX(best.d)}が${SH(b.sh)}。`);
-      else if (b.uke !== a.uke) w.push(`どちらも${SH(b.sh)}で、受け入れは${IDX(me.d)}が${a.uke}枚、${IDX(best.d)}が${b.uke}枚。`);
-      if (x.th && safer < -2) w.push(slow ? '手の進みを落としてでも、相手に通りやすい牌を選んだ（守備寄りの）選択と読めます。' : '手の進みを保ったまま、より通りやすい牌を切っています。');
-      else if (x.th && safer > 2) w.push(fast ? '危険を承知で手を進める（押す）選択と読めます。' : 'より危険な牌を切っています。打点や残す形の価値を高く見た可能性があります。');
-      else if (fast) w.push('手を早く進められる分の差と読めます。');
-      else if (slow) w.push('受け入れ枚数では下回ります。打点・役・手変わり・後の安全度など、枚数に表れない価値を見た選択と読めます。');
-      else w.push('向聴数も受け入れも同じです。残す牌の打点や安全度、手変わりの差と読めます。');
-      if (a.dora && !b.dora) w.push('あなたの打牌はドラを手放しています。');
-      if (b.dora && !a.dora) w.push('Mortalのほうがドラを手放す選択です。');
-    } else if (same && !w.length) w.push(`打牌後は${SH(a.sh)}、受け入れ${a.n}種${a.uke}枚。`);
-  } else if (x.o.type === 'react' && best.i !== 43 && me.i !== 43) {
-    const call = best.i !== 45 ? best : me, f = c[call.d];
-    if (f) {
-      w.push(`今の手は${SH(c.now.sh)}。${IDX(call.i)}すると${SH(f.sh)}になります。`);
-      w.push({ yakuhai: '役牌で役が確定します。', tanyao: '断幺九で和了を狙える形です。', '': '鳴いた後の役の当てが薄い形です。', closed: '' }[f.route] ?? '混一色が狙える形です。');
-      if (x.closed) w.push('鳴くとリーチ・平和・門前ツモは使えなくなります。');
+    if (ai !== 45) { why.push(wins()); return out('callkind', `鳴くなら${nm}です。`); }
+    why.push(yk, wins()); return out('nocall', `${nm}して進める場面です。`);
+  }
+  const ws = f => `${f.ws.map(w => `${NAMES[w[0]]}${w[1]}枚`).join('・')}の計${f.ws.reduce((t, w) => t + w[1], 0)}枚`, sum = f => f.ws.reduce((t, w) => t + w[1], 0);
+  if (ai === 37 || bi === 37) {
+    const z = (a.safe || []).slice().sort((x, y) => y[2] - x[2])[0], za37 = z && z[3] && z[2] >= 4 ? `リーチするには、${WHO[z[0]]}のリーチに${z[1]}の${tn(da)}を切ることになります。` : a.ws && a.ws.length && sum(a) <= 4 && ai === 37 ? `残り${sum(a)}枚と少ない待ちです。` : '';
+    const r = bi === 37 ? b : a; why.push(r.ws && r.ws.length ? `待ちは${ws(r)}${r.fur ? '。ただしフリテンです' : ''}。` : '');
+    if (ai === 37 && bi === 37) { return out('reachtile', same ? `${B}切りリーチで正解です。` : 'リーチは正解。宣言牌に別の候補がありました。'); }
+    if (ai === 37 && za37) why.push(za37);
+    why.push(odds());
+    return bi === 37 ? out('noreach', 'リーチをかける場面です。') : out('reach', `リーチせず、${B}を切る場面です。`);
+  }
+  const W = l => (l || []).slice().sort((x, y) => y[2] - x[2])[0], za = W(a.safe), zb = W(b.safe), Da = za ? za[2] : 0, Db = zb ? zb[2] : 0, who = z => `${WHO[z[0]]}の${z[3] ? 'リーチ' : '仕掛け'}に${z[1]}`;
+  const lost = (f, g) => (g.acc || []).filter(k => !(f.acc || []).includes(k)), rest = id => { const l = ids.slice(), i = l.findIndex(x => act2idx({ a: 'discard', id: x }) === id); l.splice(i, 1); return l; }, ra = rest(da), rb = rest(db), all = l => l.concat(mel);
+  const dora = l => all(l).reduce((t, i) => t + RED.has(i) + dk.filter(k => k === K(i)).length, 0), yao = l => all(l).filter(i => MJ.isYao(K(i))).length, safeN = k => [1, 2, 3].filter(s => V.pl[s].safe.includes(k)).length;
+  // 形で説明できない時は、計算の差がはっきりしている項目を理由にする
+  const bySim = () => {
+    if (!sa || !sb || same) return null; const w = sb.win - sa.win, d = sa.deal - sb.deal; const t = d > w ? deals() : wins(); if (!t) return null; why.push(t); return out('none', d > w ? `${B}のほうが、局の終わりまでの放銃が少なくなります。` : `${B}のほうが、最後に和了れる割合が高くなります。`);
+  };
+  const danger = () => why.push(za && zb ? `${A}は${who(za)}。${B}は${who(zb)}です。` : '', sa && a.sh != null && sa.hit >= .03 ? `${A}がこの瞬間に当たる確率は約${pct(sa.hit)}です。` : '');
+  const shape = () => { if (a.sh !== b.sh) why.push(`${A}を切ると${SH(a.sh)}、${B}なら${SH(b.sh)}です。`); else if (a.uke !== b.uke) { const l = lost(a, b).filter(k => k !== ka), u = b.sh ? '受け入れ' : '待ち'; why.push(`どちらも${SH(b.sh)}。${u}は${A}が${a.uke}枚、${B}が${b.uke}枚です。`, l.length && b.uke > a.uke ? `${A}を切ると失う${u}：${tl(l)}` : ''); } };
+  const roles = () => { const x = roleOf(c, ka), y = roleOf(c, kb); why.push(x !== y ? `手の中で${A}は${x}、${B}は${y}です。` : ''); };
+  if (a.sh == null || b.sh == null) return out('none', `${B}を選ぶ場面です。`);
+  if (za && Da - Db >= 4) {
+    const rc = za[3], easy = b.sh < a.sh || (b.sh === a.sh && b.uke >= a.uke); danger();
+    if (!easy) { shape(); if (!a.sh && a.ws && a.ws.length) why.push(`聴牌の待ちは${ws(a)}です。`); } else why.push(b.sh === a.sh ? `${B}を切っても手の進みは落ちません（${SH(b.sh)}・受け入れ${b.uke}枚）。` : `${B}のほうが手も進みます（${SH(b.sh)}）。`);
+    why.push(odds());
+    return out(rc ? 'push' : 'pushcall', easy ? `${B}なら、手を崩さずに安全に進められます。` : `${B}を切って、放銃を避ける場面です。`, !rc ? TH.pushcall[1] : easy ? '手の進みが同じなら、通る牌から切る。' : a.sh >= 2 ? '聴牌まで2枚以上かかる手でリーチを受けたら、まず現物を数え、現物から切る。' : a.sh === 1 ? '1向聴で危険牌を切るのは、良い待ちと打点の両方が見える時だけにする。' : '聴牌でも、待ちが悪くて安い手なら危険牌は切らない。');
+  }
+  // 通る牌どうし、または対子・暗刻を使った降り
+  if (za && za[3] && b.sh >= a.sh && Db <= 2 && Da <= 2 && (b.sh > a.sh || b.uke < a.uke) && safeN(ka) >= safeN(kb)) {
+    why.push(`${A}も${B}も${WHO[za[0]]}のリーチに${za[1] === zb[1] ? za[1] : '通りやすい牌'}です。`, `${safeN(ka) > safeN(kb) ? `${A}が通る相手は${safeN(ka)}人、${B}は${safeN(kb)}人。` : ''}${ka >= 27 ? '字牌は後から危なくなりにくいので、' : ''}${A}は後で切れます。`, c[kb] > 1 ? `${B}は${c[kb]}枚あるので、次の番も同じ牌でしのげます。` : ''); shape(); why.push(odds());
+    return out('retreat', `${B}を切って、降りながら安全な${A}を残す場面です。`);
+  }
+  if (za && Db - Da >= 4) {
+    if (c[kb] > 1 && b.sh >= a.sh) why.push(`${B}は${c[kb]}枚持っています。一度通れば、次の番も同じ牌でしのげます。`);
+    danger(); shape(); why.push(wins(), sa && sb && sb.ev - sa.ev >= 2 * Math.hypot(sa.se, sb.se) * .8 && `局収支の計算は${B}が${sgn(sb.ev)}点、${A}が${sgn(sa.ev)}点です。`);
+    if (b.sh < a.sh || (b.sh === a.sh && b.uke > a.uke)) return out('fold', `${B}を切って、手を進める場面です。`);
+    return bySim() || out('none', `${B}を選ぶ場面ですが、安全度や枚数からは理由を示せません。`);
+  }
+  if (b.sh < a.sh) { shape(); roles(); why.push(wins()); return out('back', `${B}を切って、聴牌に近づける場面です。`); }
+  if (dora(ra) < dora(rb)) { why.push(`${A}を切るとドラは${dora(ra)}枚、${B}なら${dora(rb)}枚残ります。`); shape(); why.push(worth()); return out('dora', `${B}を切って、ドラを残す場面です。`); }
+  if (val(ka) && c[ka] === 2 && kb !== ka) { why.push(`${A}は役牌の対子です。もう1枚鳴けば、それだけで和了れる役になります。`); shape(); return out('yaku', `${B}を切って、${A}の対子を残す場面です。`); }
+  if (b.sh === a.sh && b.uke - a.uke >= 2) { shape(); roles(); why.push(wins()); return out('uke', `${B}を切って、受け入れを広く取る場面です。`); }
+  const cost = () => { if (b.sh > a.sh || b.uke < a.uke) shape(); };
+  if (a.sh === b.sh && ka !== kb) {
+    const x = nextShape(q, da, a), y = nextShape(q, db, b);
+    if (x && y && (b.sh === 1 ? y.good - x.good >= .12 || y.avg - x.avg >= .8 : y.avg - x.avg >= 1.5)) {
+      why.push(b.sh === 1 ? `聴牌した時に待ちが5枚以上残る割合は、${B}が${p1(y.good)}、${A}が${p1(x.good)}。待ちの平均は${y.avg.toFixed(1)}枚と${x.avg.toFixed(1)}枚です。` : `1枚進んだあとの受け入れは、平均で${B}が${y.avg.toFixed(0)}枚、${A}が${x.avg.toFixed(0)}枚です。`);
+      if (b.uke < a.uke) why.push(`いまの受け入れは${B}が${b.uke}枚で${A}の${a.uke}枚より少ないですが、次の形で取り返します。`); roles(); why.push(wins());
+      return out('next', `${B}を切って、次に良い形を残す場面です。`);
     }
-    if (!same) w.push(best.i === 45 ? '鳴かずに打点や守備力を残す価値を高く見た選択と読めます。' : '速度を上げる価値を高く見た選択と読めます。');
-  } else if (!same) w.push(best.i === 43 ? '和了を逃しています。Mortalは和了を選びます。' : `Mortalは「${IDX(best.i)}」を選びます。`);
-  if (x.rankText) w.push(x.rankText);
-  return w.filter(Boolean);
+  }
+  const suit = l => { const t = all(l).reduce((t, i) => (K(i) < 27 ? t[K(i) / 9 | 0]++ : t[3]++, t), [0, 0, 0, 0]), q = [0, 1, 2].sort((x, y) => t[y] - t[x])[0]; return [q, t[q] + t[3]]; }, [fs, fn] = suit(rb);
+  if (fn >= 10 && (ka >= 27 || (ka / 9 | 0) === fs) && kb < 27 && (kb / 9 | 0) !== fs) { why.push(`${B}を切ると、${'萬筒索'[fs]}子と字牌だけで${fn}枚。混一色が見えます。`); cost(); return out('route', `${B}を切って、混一色を狙う場面です。`); }
+  if (n >= 6 && safeN(ka) >= 2 && safeN(ka) > safeN(kb)) { why.push(`${A}は${safeN(ka) === 3 ? '全員' : '2人'}に通る牌。${B}は${safeN(kb) ? '1人にしか通りません' : 'まだ誰にも通っていません'}。`); cost(); why.push(odds()); return out('keep', `${B}を先に切り、安全な${A}を残す場面です。`); }
+  if (MJ.isYao(kb) && !MJ.isYao(ka) && yao(rb) <= 2) { why.push(`${B}を切ると、端と字の牌は残り${yao(rb)}枚。タンヤオが見えます。`); cost(); return out('route', `${B}を切って、タンヤオに寄せる場面です。`); }
+  const xa = roleOf(c, ka), xb = roleOf(c, kb);
+  if (n <= 6 && kb >= 27 && xb === '孤立牌' && ka < 27) { why.push(`まだ${n}巡目で、${B}は手の中で使っていません。`); roles(); cost(); return out('honor', `${B}から整理する場面です。`); }
+  if (xa === '孤立牌' && xb === '孤立牌' && ka < 27 && ka % 9 > 1 && ka % 9 < 7 && (kb >= 27 || kb % 9 < 2 || kb % 9 > 6)) { why.push(`どちらも孤立牌ですが、${A}は両隣がくっつくと両面になりやすい牌です。`); cost(); return out('mid', `${B}を切って、伸びる${A}を残す場面です。`); }
+  const sv = seenIn(q), left = k => 4 - sv[k], closeDora = k => dk.some(d => d < 27 && k < 27 && (d / 9 | 0) === (k / 9 | 0) && Math.abs(d - k) <= 2);
+  if (ka >= 27 && kb >= 27) {
+    why.push(val(kb) && !val(ka) ? `${B}は役牌。持っているうちに相手が2枚そろえると、鳴かれて役になります。` : val(ka) && !val(kb) ? `${A}は重なれば自分の役になります。${B}はなりません。` : `どちらも${val(ka) ? '役牌' : '自分の役にならない字牌'}です。`, `見えていない残りは${A}が${left(ka)}枚、${B}が${left(kb)}枚です。`, safeN(ka) > safeN(kb) ? `${A}は${safeN(ka)}人に通る牌です。` : '');
+    return out('wind', `字牌は${B}から切る場面です。`);
+  }
+  if (ka >= 27 && MJ.isYao(kb) && (xb === '孤立牌' || xb === '対子' && c[kb] === 1)) { why.push(val(ka) ? `${A}は重なれば役になり、残りは${left(ka)}枚です。` : `${A}は重なれば雀頭になり、後で安全牌としても使えます。`, `${B}は端の孤立牌で、くっついても辺張か嵌張にしかなりません。`); cost(); return out('edge', `字牌の${A}より先に、${B}を切る場面です。`); }
+  if (closeDora(ka) && !closeDora(kb)) { why.push(`${A}はドラの${tn(dk.find(d => d < 27 && (d / 9 | 0) === (ka / 9 | 0) && Math.abs(d - ka) <= 2))}の近く。ドラを引いた時に使える形になります。`); roles(); cost(); return out('near', `${B}を切って、ドラの受けを残す場面です。`); }
+  if (RANK[xb] < RANK[xa]) { roles(); if (xb === '辺張') why.push(`${B}の辺張を埋める牌は1種類だけです。`); if (b.sh > a.sh) why.push(`聴牌までは1枚遠くなりますが（${SH(a.sh)}→${SH(b.sh)}）、弱い形を残しません。`); else cost(); why.push(wins()); return out('weak', `${B}から外して、形の良いほうを残す場面です。`); }
+  shape(); roles(); const bs = bySim(); if (bs) return bs; why.push(odds());
+  return out('none', same ? `${B}で問題ありません。` : `Mortalは${B}を選びますが、形・枚数・安全度からは理由を示せません。`);
+}
+const themeOf = q => q.all && q.grade > 1 ? coach(q).t : null;
+// 論点が一致するカードを1枚だけ選び、この局面の数字を入れる
+function bookFor(q, d) {
+  if (!q.grade || d.same) return null;
+  const c = notes.filter(c => c.theme.includes(d.t) && c.when.every(w => { const [, k, o, v] = w.match(/^(\w+)(>=|<=|=)(-?\d+)$/); const X = { shA: d.a.sh ?? 9, back: (d.b.sh ?? 0) - (d.a.sh ?? 0), less: (d.a.uke ?? 0) - (d.b.uke ?? 0), pen: +(d.bi < 37 && roleOf(MJ.countOf(q.hand), kindOf(d.bi)) === '辺張') }; return OP[o](X[k] ?? q.F[k], +v); })).sort((a, b) => b.when.length - a.when.length)[0];
+  if (!c) return null; const s = (x, f) => x ? f(x) : '計算中';
+  const v = { A: d.A, B: d.B, t: d.n, sh: d.a.sh != null ? SH(d.a.sh) : '', uA: d.a.uke, uB: d.b.uke, dA: s(d.sa, x => p1(x.deal)), dB: s(d.sb, x => p1(x.deal)), eA: s(d.sa, x => sgn(x.ev) + '点'), eB: s(d.sb, x => sgn(x.ev) + '点'), wA: s(d.sa, x => p1(x.win)), wB: s(d.sb, x => p1(x.win)) };
+  return { src: c.src, text: esc(c.text).replace(/\{(\w+)\}/g, (_, k) => v[k] ?? '') };
 }
 function review(x, out, a) {
   const mi = act2idx(a, x.o), m = Math.max(...out.keys.map(i => out.q[i])), e = out.keys.map(i => [i, Math.exp((out.q[i] - m) / .1)]), sum = e.reduce((t, y) => t + y[1], 0);
@@ -1186,18 +1315,17 @@ function review(x, out, a) {
   return { head: x.head, hand: x.hand, drawn: x.drawn, melds: x.melds, call: x.o.type === 'react' ? [x.o.id, x.o.from] : null, dora: x.dora, me: txt(me), best: txt(best), mp: P[mi], bp: P[out.best], grade,
     c: mi === out.best ? 1 : (out.q[mi] - min) / Math.max(1e-6, m - min), disc: mi <= 37, V: x.V, all, cf, sp: out.sp, F, mi, bi: out.best, ln: out.log.length, lg: x.head.split(' ').slice(0, 2).join(' '), dora1: x.hand.some(i => x.V.ind.some(j => MJ.doraOf(K(j)) === K(i))),
     top: Object.entries(P).sort((y, z) => z[1] - y[1]).slice(0, 5).map(([i, y]) => [IDX(+i), y, +i === mi]),
-    facts: [x.cards[me.d], x.cards[best.d]].map(f => f && f.uke != null ? { sh: f.sh, uke: f.uke, n: f.n, acc: f.acc, safe: f.safe } : null), why: explain(x, me, best) };
+    facts: [x.cards[me.d], x.cards[best.d]].map(f => f && f.uke != null ? { sh: f.sh, uke: f.uke, n: f.n, acc: f.acc, safe: f.safe } : null) };
 }
 const GR = ['一致', '僅差', '差あり', '大きな差'], pc = p => p > .995 && p < 1 ? '99%超' : p < .005 && p > 0 ? '1%未満' : Math.round(p * 100) + '%';
 function drawCoach() {
   const el = $('coach'), q = revs[revs.length - 1]; $('tCo').hidden = !M; $('tCo').setAttribute('aria-pressed', cfg.coach);
   el.hidden = !M || !cfg.coach; if (el.hidden) return;
   el.disabled = !q;
-  el.innerHTML = !q ? '<span>打牌のあと、ここにMortalの解説が出ます</span>' : `<b class="g${q.grade}">${GR[q.grade]}</b><span>${q.grade ? `Mortal ${q.best.replace('打 ', '')} ${pc(q.bp)}／あなた ${q.me.replace('打 ', '')} ${pc(q.mp)}` : `${q.me}（推奨度${pc(q.bp)}）`}</span><u>解説</u>`;
+  el.innerHTML = !q ? '<span>打牌のあと、ここにMortalの解説が出ます</span>' : `<b class="g${q.grade}">${GR[q.grade]}</b><span>${q.grade ? `${q.me.replace('打 ', '')} → ${q.best.replace('打 ', '')}　${q.grade > 1 && q.all && coach(q).t !== 'none' ? TH[coach(q).t][0] : 'あなた' + pc(q.mp) + '・Mortal' + pc(q.bp)}` : `${q.me}（推奨度${pc(q.bp)}）`}</span><u>解説</u>`;
 }
 const sgn = n => (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n), p1 = x => (x * 100).toFixed(0) + '%', dp = x => `${x >= 0 ? '+' : '−'}${Math.abs(x * 100).toFixed(1)}ポイント`;
 const OP = { '>=': (a, b) => a >= b, '<=': (a, b) => a <= b, '=': (a, b) => a === b };
-const books = F => notes.filter(c => c.when.every(w => { const [, k, o, v] = w.match(/^(\w+)(>=|<=|=)(-?\d+)$/); return OP[o](F[k], +v); })).sort((a, b) => b.when.length - a.when.length).slice(0, 2);
 const softmax = (q, keys) => { const m = Math.max(...keys.map(i => q[i])), e = keys.map(i => Math.exp((q[i] - m) / .1)), t = e.reduce((a, b) => a + b, 0); return Object.fromEntries(keys.map((i, n) => [i, e[n] / t])); };
 let dlgNo = 0;
 function reviewDlg(i, list = revs, back = null) {
@@ -1214,17 +1342,18 @@ function reviewDlg(i, list = revs, back = null) {
   }
   const C = n => q.all.find(x => x[0] === n), face = x => x[0] <= 37 ? `${T(x[2].id)}${x[0] === 37 ? 'リーチ' : ''}` : `${IDX(x[0])}${x[2] && x[2].tiles ? row(x[2].tiles) : ''}`, nm = n => n === 37 ? 'リーチ' : IDX(n);
   let rows = [...new Set([...q.all.slice(0, 4).map(x => x[0]), q.mi, ...Object.keys(q.sim || {}).map(Number)])].filter(C), A = q.mi, B = q.bi === q.mi ? (q.all.find(x => x[0] !== q.mi) || [q.mi])[0] : q.bi, msg = '';
-  el.innerHTML = `${top}<div><h3>候補の比較</h3><table class="cmp"><thead><tr><th>候補</th><th>推奨度</th><th>和了</th><th>放銃</th><th>局収支</th></tr></thead><tbody id="cRows"></tbody></table><p class="fine" id="cMsg" role="status"></p></div>
+  el.innerHTML = `${top}<div id="cEx" class="ex"></div><div><h3>候補の比較</h3><table class="cmp"><thead><tr><th>候補</th><th>推奨度</th><th>和了</th><th>放銃</th><th>局収支</th></tr></thead><tbody id="cRows"></tbody></table><p class="fine" id="cMsg" role="status"></p></div>
     <details id="cAdd"><summary>ほかの候補を加える</summary><div class="add" id="cMore"></div></details>
     <div class="fact" id="cFact"></div><p class="say2" id="cSay"></p>
-    <div id="cIf" hidden><h3>Mortalの判断を動かしたもの</h3><ul class="why" id="cIfs"></ul></div>
-    <div><h3>盤面から読めること</h3><ul class="why">${q.why.map(y => `<li>${y}</li>`).join('') || '<li>特に目立つ差はありません。</li>'}</ul></div>
-    <div id="cBook" class="list"></div>
-    <details><summary>数字の見方</summary><p class="fine">推奨度はMortalの評価値を比率に直したもの。Mortalは「局のあとの順位点がどれだけ良くなるか」を学習していて、和了率そのものは出しません。和了・放銃・局収支は、見えていない牌を配り直して局の終わりまで打つ計算を${WORLDS}回くり返した値です。計算中の打ち手はMortalより単純なCPUなので、細かい差より大きな傾向を見てください。局収支は点数の期待値で、順位の損得は含みません。</p></details>${nav}`;
+    <details><summary>数字の見方</summary><p class="fine">推奨度はMortalの評価値を比率に直したもの。Mortalは「局のあとの順位点がどれだけ良くなるか」を学習していて、和了率そのものは出しません。和了・放銃・局収支は、見えていない牌を配り直して局の終わりまで打つ計算を${WORLDS}回くり返した値です。計算中の打ち手はMortalより単純なCPUなので、細かい差より大きな傾向を見てください。局収支は点数の期待値で、順位の損得は含みません。Mortalは理由を出力しないため、解説は牌の形・安全度・計算結果と、条件を変えて聞き直した結果から組み立てています。</p></details>${nav}`;
   wire();
-  const bk = books(q.F); $('cBook').innerHTML = bk.length ? '<h3>書籍の考え方</h3>' + bk.map(c => `<div class="book">${esc(c.text)}<small>${esc(c.src)}</small></div>`).join('') : '';
+  const talk = () => {
+    const sim = Object.fromEntries([...rows, q.bi].map(n => [n, simStat(q, n)]).filter(x => x[1] && x[1].n >= 64)), d = coach(q, sim), bk = bookFor(q, d), chg = (q.ifs || []).filter(y => /変わります/.test(y));
+    const head = d.same ? (q.grade === 0 && d.ai !== d.bi && d.t !== 'none' && d.t !== 'win' ? `正解です。${d.head}` : d.head.replace(/^(?!正解)/, '正解です。')) : q.grade === 1 ? `ほぼ互角です。${d.head}` : d.head;
+    $('cEx').innerHTML = `<p class="hd">${head}</p>${d.same && d.ai !== d.bi ? `<p class="fine">次の候補${d.ai <= 36 ? 'の' + d.A : '「' + IDX(d.ai) + '」'}との比較です。</p>` : ''}<ul class="why">${[...d.why, ...chg].map(y => `<li>${y}</li>`).join('')}</ul>${!d.same && q.grade > 1 && d.next ? `<p class="nx"><b>次から</b>${d.next}</p>` : ''}${bk ? `<p class="bk"><b>${esc(bk.src)}</b>${bk.text}</p>` : ''}`;
+  };
   const paint = () => {
-    const st = Object.fromEntries(rows.map(n => [n, simStat(q, n)])), ok = rows.filter(n => st[n]), mx = ok.length > 1 ? Math.max(...ok.map(n => st[n].ev)) : null;
+    talk(); const st = Object.fromEntries(rows.map(n => [n, simStat(q, n)])), ok = rows.filter(n => st[n]), mx = ok.length > 1 ? Math.max(...ok.map(n => st[n].ev)) : null;
     $('cRows').innerHTML = rows.map(n => { const x = C(n), s = st[n]; return `<tr data-n="${n}" class="${n === A ? 'a' : n === B ? 'b' : ''}"><td>${face(x)}${n === q.mi ? '<span class="tag">自分</span>' : n === q.bi ? '<span class="tag m">M</span>' : ''}</td><td>${pc(x[1])}</td>${s ? `<td>${p1(s.win)}</td><td>${p1(s.deal)}</td><td class="${s.ev === mx ? 'top' : ''}">${sgn(s.ev)}</td>` : '<td>…</td><td>…</td><td>…</td>'}</tr>`; }).join('');
     const n = Math.min(...rows.map(n => st[n] ? st[n].n : 0));
     $('cMsg').textContent = msg || (n < WORLDS ? `計算中 ${n} / ${WORLDS}回` : `${WORLDS}回の計算結果。行を押すと下の比較に入ります。`);
@@ -1254,13 +1383,13 @@ function reviewDlg(i, list = revs, back = null) {
   (async () => {
     const lg = store.get('lg.' + q.lg); if (!q.ifs && M && lg && q.all.length > 1) {
       const V = q.V, a = (0 - V.start + 4) % 4, tb = M.table(), ks = [];
-      if (q.F.riichi) ks.push(['riichi', '他家のリーチがなければ', 'リーチの有無がこの選択に効いています']);
-      if (Math.max(...V.scores) - Math.min(...V.scores) >= 4000) ks.push(['score', '全員が同じ点数なら', '点数状況がこの選択に効いています']);
-      if (q.dora1) ks.push(['dora', '手の中のドラがドラでなければ', 'ドラの価値がこの選択に効いています']);
-      const r = []; for (const [k, l, why] of ks) { try { const x = await tb.whatIf(a, lg.slice(0, q.ln), q.all.map(y => y[0]), k); if (x) { const P = softmax(x.q, x.keys); r.push(x.best !== q.bi ? `${l}、Mortalは${nm(x.best)}（${pc(P[x.best])}）に変わります。${why}。` : `${l}、${nm(q.bi)}のまま（推奨度${pc(C(q.bi)[1])}→${pc(P[q.bi])}）。`); } } catch (e) { console.warn(e); } }
+      if (q.F.riichi) ks.push(['riichi', '他家のリーチがなければ', '']);
+      if (Math.max(...V.scores) - Math.min(...V.scores) >= 4000) ks.push(['score', '全員が同じ点数なら', '']);
+      if (q.dora1) ks.push(['dora', '手の中のドラがドラでなければ', '']);
+      const r = []; for (const [k, l, why] of ks) { try { const x = await tb.whatIf(a, lg.slice(0, q.ln), q.all.map(y => y[0]), k); if (x) { const P = softmax(x.q, x.keys); r.push(x.best !== q.bi ? `${l}、Mortalは${nm(x.best)}（${pc(P[x.best])}）に変わります。` : `${l}、${nm(q.bi)}のまま（推奨度${pc(C(q.bi)[1])}→${pc(P[q.bi])}）。`); } } catch (e) { console.warn(e); } }
       q.ifs = r; keepRev(q);
     }
-    if (q.ifs && q.ifs.length && dlg === dlgNo) { $('cIfs').innerHTML = q.ifs.map(y => `<li>${y}</li>`).join(''); $('cIf').hidden = false; }
+    if (q.ifs && dlg === dlgNo) talk();
   })();
 }
 $('coach').onclick = () => { if (revs.length) reviewDlg(revs.length - 1); };
@@ -1273,12 +1402,15 @@ const catOf = q => q.call ? 3 : q.mi === 37 || q.bi === 37 ? 1 : q.F && q.F.riic
 // 判断の集まり → 保存できる形の要約。cat は [評価値の近さの合計, 判断数, 大きな差の数]
 function summary(l) {
   const cat = CATS.map(() => [0, 0, 0]); for (const q of l) { const c = cat[catOf(q)]; c[0] += q.c; c[1]++; c[2] += q.grade === 3; }
-  return { rt: +rating(l).toFixed(1), nj: l.length, same: l.filter(q => q.c === 1).length, big: l.filter(q => q.grade === 3).length, cat: cat.map(c => [+c[0].toFixed(3), c[1], c[2]]) };
+  const th = {}; for (const q of l) { const t = themeOf(q); if (t && t !== 'none') th[t] = (th[t] || 0) + 1; }
+  return { th, rt: +rating(l).toFixed(1), nj: l.length, same: l.filter(q => q.c === 1).length, big: l.filter(q => q.grade === 3).length, cat: cat.map(c => [+c[0].toFixed(3), c[1], c[2]]) };
 }
 const kpis = a => `<div class="kpi">${a.map(([k, v]) => `<div>${k}<b>${v}</b></div>`).join('')}</div>`;
 // 鳴きは2択で評価点が両極端になるため、種類どうしは「大きな差がなかった割合」で比べる
 const fine = c => 100 * (1 - c[2] / c[1]);
 const catBars = cat => cat.map((c, i) => c[1] ? `<div class="bar" style="--p:${fine(c)}%"><span>${CATS[i]}<small>${c[1]}判断・大きな差${c[2]}手</small></span><i></i><span>${fine(c).toFixed(0)}%</span></div>` : '').join('') + '<p class="fine">大きな差がなかった判断の割合です。</p>';
+const themeList = (th, tap) => { const l = Object.entries(th || {}).filter(x => TH[x[0]]).sort((a, b) => b[1] - a[1]).slice(0, 3); return l.length ? `<div class="list">${l.map(([t, n]) => `<${tap ? `button data-t="${t}"` : 'div class="book"'}><b>${TH[t][0]}　${n}回</b>${TH[t][1] || TH_PUSH}</${tap ? 'button' : 'div'}>`).join('')}</div>` : ''; };
+const TH_PUSH = 'リーチを受けたら、まず現物を数える。聴牌まで遠い手なら現物から切る。';
 // 1局の評価。点の増減と判断の良し悪しを分けて伝える
 function kyokuEval(kr, r) {
   if (!kr.length) return M && cfg.coach ? '<h3>この局の評価</h3><p>評価できる判断がありませんでした。</p>' : '';
@@ -1300,14 +1432,15 @@ function gameEval(x, l) {
   if (w.length > 1 && w[0][2] && w[w.length - 1][1] - w[0][1] >= 10) say.push(`大きな差の割合がいちばん高かったのは「${CATS[w[0][0]]}」、低かったのは「${CATS[w[w.length - 1][0]]}」です。`);
   const bad = l.filter(q => q.grade > 1).sort((a, b) => b.grade - a.grade || a.mp - b.mp).slice(0, 8), ks = x.c && x.c.ks || [];
   return `<h3>Mortalによる評価</h3>${kpis([['評価（100点中）', x.rt.toFixed(1)], ...(x.same != null ? [['一致率', Math.round(x.same / x.nj * 100) + '%'], ['大きな差', x.big + '手']] : [])])}
-    ${say.length ? `<p class="say2">${say.join('')}</p>` : ''}${x.cat ? `<div class="cats"><h3>判断の種類ごと</h3>${catBars(x.cat)}</div>` : ''}
+    ${say.length ? `<p class="say2">${say.join('')}</p>` : ''}${x.th && Object.keys(x.th).length ? `<div><h3>今回の課題</h3>${themeList(x.th, l.length)}</div>` : ''}${x.cat ? `<div class="cats"><h3>判断の種類ごと</h3>${catBars(x.cat)}</div>` : ''}
     ${ks.length ? `<div><h3>局ごと</h3><table class="cmp ks"><thead><tr><th>局</th><th>収支</th><th>評価</th><th>大きな差</th></tr></thead><tbody>${ks.map(k => `<tr data-k="${k[0]}"><td>${k[0]}</td><td>${sign(k[1])}</td><td>${k[2] ?? '−'}</td><td>${k[3] == null ? '−' : k[3] + '手'}</td></tr>`).join('')}</tbody></table></div>` : ''}
-    ${bad.length ? `<div class="list"><h3>見直したい判断</h3>${bad.map((q, i) => `<button data-i="${i}"><span class="tag ${q.grade === 3 ? '' : 'm'}">${GR[q.grade]}</span> ${q.head}<br>${q.me} → ${q.best}</button>`).join('')}</div>` : ''}
+    ${bad.length ? `<div class="list"><h3>見直したい判断</h3>${bad.map((q, i) => `<button data-i="${i}"><span class="tag ${q.grade === 3 ? '' : 'm'}">${GR[q.grade]}</span> ${q.head}<br>${q.me} → ${q.best}${themeOf(q) && themeOf(q) !== 'none' ? `<br>${TH[themeOf(q)][0]}` : ''}</button>`).join('')}</div>` : ''}
     <p class="fine">${l.length && ks.length ? '局の行を押すと、その局の判断を見られます。' : ''}評価は打牌がMortalの評価値にどれだけ近いかを表し、mjai-reviewerと同じ計算式です。段位や勝率ではありません。1局や1種類だけの数字は、判断数が少なく大きくぶれます。</p>`;
 }
 function wireEval(el, l, back) {
   const bad = l.filter(q => q.grade > 1).sort((a, b) => b.grade - a.grade || a.mp - b.mp).slice(0, 8);
   el.onclick = e => {
+    const t = e.target.closest('button[data-t]'); if (t) { const q = l.filter(y => themeOf(y) === t.dataset.t); if (q.length) reviewDlg(0, q, back); return; }
     const b = e.target.closest('button[data-i]'), k = e.target.closest('tr[data-k]');
     if (b) reviewDlg(+b.dataset.i, bad, back); else if (k) { const q = l.filter(y => y.head.startsWith(k.dataset.k)); if (q.length) reviewDlg(0, q, back); }
   };
@@ -1320,14 +1453,19 @@ function evalDlg(x, back) { // 成績から開く
 const kyokuRevs = h => revs.filter(q => q.head.startsWith(h));
 
 async function say(s, t, ms = 750) { says[s] = t; draw(); await sleep(ms); delete says[s]; }
+// 打牌が見える間隔をそろえる。CPU の計算時間は間隔の中に含める
+const GAP = [1150, 640, 400];
+const beat = async () => { const w = nextAt - Date.now(); if (w > 0) await sleep(w); };
 async function onEvent(e, d) {
-  const g = G;
-  if (e === 'discard' || e === 'riichi') g.lastOut = d; else if (e === 'call' || e === 'deal') g.lastOut = null;
-  if (!live()) return;
-  const my = token, sp = [1.9, 1, .35][cfg.speed];
-  if (e === 'call' || e === 'riichi') await say(d.s, e === 'riichi' ? 'リーチ' : { kan: 'カン', minkan: 'カン', pon: 'ポン', chi: 'チー' }[d.type], 800 * Math.max(sp, .6));
+  const g = G, out = e === 'discard' || e === 'riichi';
+  if (out) { const r = g.P[d.s].river.at(-1); g.lastOut = d; if (d.s) recent.add(r); else recent.clear(); fresh = r; } else if (e === 'call' || e === 'deal') { g.lastOut = null; if (e === 'deal') recent.clear(); }
+  if (!live()) { fresh = null; return; }
+  const my = token, gap = GAP[cfg.speed];
+  if ((out && d.s) || (e === 'draw' && !d.s)) await beat();
+  if (my !== token) await new Promise(() => { });
+  if (e === 'call' || e === 'riichi') await say(d.s, e === 'riichi' ? 'リーチ' : { kan: 'カン', minkan: 'カン', pon: 'ポン', chi: 'チー' }[d.type], [1500, 850, 700][cfg.speed]);
   draw();
-  if (e === 'discard') await sleep((d.s ? 330 : 200) * sp); else if (e === 'draw') await sleep((d.s ? 300 : 30) * sp); else if (e === 'deal') await sleep(500 * sp);
+  if (out) nextAt = Date.now() + (d.s ? gap : gap * .7); else if (e === 'call') nextAt = Date.now() + gap * .5; else if (e === 'deal') await sleep(gap);
   if (my !== token) await new Promise(() => { }); // 中断された対局はここで止める
 }
 
@@ -1384,6 +1522,7 @@ function statsDlg(lv = -1) {
     <div>${[1, 2, 3, 4].map(k => { const m = l.filter(x => x.rank === k).length; return `<div class="bar" style="--p:${m / n * 100}%"><span>${k}位　${m}回</span><i></i><span>${pct(m, n)}</span></div>`; }).join('')}</div>
     <h3>1局ごとの内容（${K0}局）</h3>${kpi([['和了率', pct(c('win'), K0)], ['放銃率', pct(c('deal'), K0)], ['リーチ率', pct(c('ri'), K0)], ['副露率', pct(c('call'), K0)], ['平均打点', avg(c('wp'), c('win'))], ['平均放銃', avg(c('dp'), c('deal'))], ['流局率', pct(c('dr'), K0)], ['流局時聴牌', pct(c('tp'), c('dr'))], ['Mortal評価', rt.length ? (rt.reduce((t, x) => t + x.rt * x.nj, 0) / rt.reduce((t, x) => t + x.nj, 0)).toFixed(1) : '−']])}
     ${(() => { const t = CATS.map(() => [0, 0, 0]); for (const x of l) if (x.cat) x.cat.forEach((y, i) => y.forEach((v, j) => { t[i][j] += v; })); return t.some(y => y[1]) ? `<div class="cats"><h3>判断の種類ごとの評価</h3>${catBars(t)}</div>` : ''; })()}
+    ${(() => { const t = {}; for (const x of l.slice(-20)) for (const k in x.th || {}) t[k] = (t[k] || 0) + x.th[k]; return Object.keys(t).length ? `<div><h3>よく出る課題（直近${Math.min(n, 20)}戦）</h3>${themeList(t)}</div>` : ''; })()}
     <h3>最近の対局</h3><p class="fine">行を押すと、その対局の評価を見られます。</p><table class="cmp"><thead><tr><th>日付</th><th>相手</th><th>順位</th><th>点数</th><th>評価</th></tr></thead><tbody>${l.slice(-20).reverse().map(x => { const d = new Date(x.d); return `<tr data-d="${x.d}"><td>${d.getMonth() + 1}/${d.getDate()} ${x.len === 'half' ? '半荘' : '東風'}</td><td>${LV[x.lv]}</td><td>${x.rank}位</td><td>${x.sc}</td><td>${x.rt ?? '−'}</td></tr>`; }).join('')}</tbody></table>
     ${K0 < 300 ? '<p class="fine">和了率や放銃率は、数百局たまるまで大きくぶれます。</p>' : ''}` : '<p>まだ記録がありません。対局を最後まで打つと、ここに残ります。</p>'}
     ${miss && lv < 0 ? `<p class="fine">このほかに、詳しい記録を始める前の${miss}戦があります（通算${old.n}戦　平均順位 ${(old.sum / old.n).toFixed(2)}　トップ ${old.top}回）。</p>` : ''}
@@ -1453,7 +1592,7 @@ const seg = (el, items, key, after) => {
 $('menu').onclick = () => {
   if (!$('veil').hidden) return;
   show(`<h2>メニュー</h2><div class="opt"><span>進行の速さ</span><div class="seg" id="mSp"></div></div><div class="opt"><span>牌の切り方</span><div class="seg" id="mCf"></div></div>
-    <button id="mHelp" class="btn">役とルール</button><button id="mHome" class="btn">中断してタイトルへ</button><p class="fine">対局は自動で保存され、タイトルの「続きから」で再開できます。</p><button id="next" class="btn go">対局に戻る</button>`);
+    <button id="mHelp" class="btn">役とルール</button><button id="mHome" class="btn">中断してタイトルへ</button><p class="fine">河の枠は、前に自分が切ったあとに出た牌です。太い枠が最後の1枚です。</p><p class="fine">対局は自動で保存され、タイトルの「続きから」で再開できます。</p><button id="next" class="btn go">対局に戻る</button>`);
   seg($('mSp'), [[0, 'ゆっくり'], [1, '標準'], [2, '速い']], 'speed'); seg($('mCf'), [[false, '1回押す'], [true, '2回押す']], 'confirm');
   $('next').onclick = hide; $('mHelp').onclick = helpDlg; $('mHome').onclick = () => { hide(); home(); };
 };
@@ -1481,7 +1620,7 @@ seg($('sLen'), [['east', '東風戦'], ['half', '半荘戦']], 'length'); const 
   $('art').innerHTML = `<svg viewBox="52 12 296 244" aria-hidden="true"><circle cx="200" cy="118" r="98" fill="#eda72f"/><circle cx="200" cy="118" r="98" fill="#e2572f" opacity=".35"/><path d="M-2000 168h4400v900h-4400z" fill="#571a2b"/><path d="M-2000 168h4400v5h-4400z" fill="#7d3447"/>
     ${[27, 28, 29, 30].map((k, i) => tile(64 + i * 69, 78, 65, k)).join('')}${tile(108, 190, 48, 18, -14)}${tile(176, 182, 48, 9, 5)}${tile(250, 176, 48, 33, 16)}</svg>`;
 }
-home(); mReady = initMortal(); paintM();
+loadNotes(); sideNotes(); paintN(); home(); mReady = initMortal(); paintM();
 // http(s) で配信されているときはオフライン用に登録（ファイルを直接開いた場合は不要）
 if (/^https?:$/.test(location.protocol) && self === top && 'serviceWorker' in navigator) {
   const l = document.createElement('link'); l.rel = 'manifest'; l.href = 'manifest.webmanifest'; document.head.append(l);

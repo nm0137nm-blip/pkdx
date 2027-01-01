@@ -90,6 +90,8 @@ h1,h2,h3,p{margin:0}
 .add{display:flex;flex-wrap:wrap;gap:8px;--w:26px}.add button{min-width:38px;min-height:44px;display:grid;place-items:center;border-radius:8px;background:#f3e2d2;padding:4px 6px;font-size:13px}
 .fact .a{background:#f3dcc8}.fact .b{background:#d9ecef}
 .say2{background:#f3e2d2;border-radius:10px;padding:10px 12px}
+.oh{display:grid;gap:10px}.oh>div{display:grid;gap:4px}.oh .won{gap:4px 8px}.oh .row{gap:1px}.oh p{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;--w:20px}
+.kpi{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.kpi div{background:#f3e2d2;border-radius:10px;padding:8px 10px;font-size:13px;color:#7b4c55}.kpi b{display:block;font-size:20px;color:#35121b;font-variant-numeric:tabular-nums}
 .book{border-radius:10px;background:#f3e2d2;padding:10px 12px;font-size:15px}.book small{display:block;font-size:13px;color:#7b4c55}
 #tools{display:flex;gap:6px;justify-content:center}
 #tools button{min-height:40px;padding:0 14px;border-radius:20px;border:1px solid var(--line);font-size:13px;color:var(--soft)}
@@ -170,6 +172,7 @@ dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:1
     <div class="seg" id="sLen"></div>
     <div class="seg" id="sLv"></div>
     <button id="mSet" class="btn"></button>
+    <div class="two"><button id="stBtn" class="btn">成績</button><button id="bkBtn" class="btn">書籍カード</button></div>
     <div class="two"><button id="start" class="btn go">対局開始</button><button id="help" class="btn">役とルール</button></div>
     <p class="fine" id="stats"></p>
     <p class="fine" id="offl" role="status" hidden></p>
@@ -1040,8 +1043,31 @@ const addRev = v => { revs.push(v); store.set('rv.' + (revs.length - 1), v); sto
 const keepRev = q => { const i = revs.indexOf(q); if (i >= 0) store.set('rv.' + i, q); };
 const loadRevs = () => { const n = store.get('rvn'); return n == null ? store.get('rev', []) : [...Array(n).keys()].map(i => store.get('rv.' + i)).filter(Boolean); };
 const clearRevs = () => { try { for (const k of Object.keys(localStorage)) if (/^mj\.(rv\.|rvn$|rev$|lg\.)/.test(k)) localStorage.removeItem(k); } catch { /* 保存できない環境 */ } };
-let notes = [];
-fetch('./notes.json').then(r => r.ok ? r.json() : null).then(j => { if (j) notes = j.cards; }).catch(() => { });
+// 書籍カード：端末から読み込んだものを優先し、なければ同じ場所に置かれた notes.json を使う
+const NKEYS = 'turn riichi threat t sh canReach waitKinds honorWait closed last rank best myHonor bestHonor myDora bestDora myDanger bestDanger slow fast'.split(' ');
+const esc = x => String(x).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
+const okCard = c => c && typeof c.text === 'string' && typeof c.src === 'string' && Array.isArray(c.when) && c.when.every(w => { const m = String(w).match(/^(\w+)(>=|<=|=)(-?\d+)$/); return m && NKEYS.includes(m[1]); });
+let notes = store.get('notes', []), nMsg = '';
+const paintN = () => { $('bkBtn').textContent = notes.length ? `書籍カード：${notes.length}枚` : '書籍カード'; };
+const sideNotes = () => fetch('./notes.json').then(r => r.ok ? r.json() : null).then(j => { if (j && !notes.length) { notes = j.cards.filter(okCard); paintN(); } }).catch(() => { });
+sideNotes(); paintN();
+function notesDlg() {
+  const mine = store.get('notes', []).length, by = {}; for (const c of notes) (by[c.src] ??= []).push(c);
+  $('card2').innerHTML = `<h2>書籍カード</h2><p>本の要点を場面ごとにまとめたカードです。打牌の解説で、条件に合うカードを表示します。</p><p role="status"><b>${nMsg || (notes.length ? `${notes.length}枚を使っています。` : 'まだ読み込まれていません。')}</b></p>
+    <label class="btn go file">${notes.length ? '別のカードに入れ替える' : 'カードのファイルを選ぶ'}<input type="file" id="nFile"></label>
+    ${Object.entries(by).map(([k, l]) => `<details><summary>${esc(k)}（${l.length}枚）</summary><div class="list">${l.map(c => `<div class="book">${esc(c.text)}</div>`).join('')}</div></details>`).join('')}
+    ${mine ? '<button id="nDel" class="btn">読み込んだカードを端末から消す</button>' : ''}<p class="fine">カードは端末の中だけに保存し、外へ送りません。一度読み込めば圏外でも使えます。PDFをそのまま読み込むことはできません。</p><button id="c2" class="btn">閉じる</button>`;
+  nMsg = ''; $('veil2').hidden = false; $('c2').onclick = () => { $('veil2').hidden = true; };
+  $('nFile').onchange = async e => {
+    const f = e.target.files[0]; if (!f) return;
+    try {
+      const a = f.size < 2e6 && JSON.parse(await f.text()).cards, l = Array.isArray(a) ? a.filter(okCard) : []; if (!l.length) throw 0;
+      notes = l; store.set('notes', l); nMsg = `${l.length}枚を読み込みました。${a.length > l.length ? `形式が合わない${a.length - l.length}枚は除きました。` : ''}${store.get('notes', []).length === l.length ? '' : '端末に保存できなかったため、次回も選び直しが必要です。'}`;
+    } catch { nMsg = '読み込めませんでした。書籍カードのファイル（.json）を選んでください。'; }
+    paintN(); notesDlg();
+  };
+  if (mine) $('nDel').onclick = () => { store.set('notes', null); notes = []; nMsg = '端末から消しました。'; paintN(); sideNotes(); notesDlg(); };
+}
 
 // ---------- シミュレーション（別スレッド） ----------
 const WORLDS = 400, CHUNK = 8, simMem = new WeakMap();
@@ -1195,7 +1221,7 @@ function reviewDlg(i, list = revs) {
     <div id="cBook" class="list"></div>
     <details><summary>数字の見方</summary><p class="fine">推奨度はMortalの評価値を比率に直したもの。Mortalは「局のあとの順位点がどれだけ良くなるか」を学習していて、和了率そのものは出しません。和了・放銃・局収支は、見えていない牌を配り直して局の終わりまで打つ計算を${WORLDS}回くり返した値です。計算中の打ち手はMortalより単純なCPUなので、細かい差より大きな傾向を見てください。局収支は点数の期待値で、順位の損得は含みません。</p></details>${nav}`;
   wire();
-  const bk = books(q.F); $('cBook').innerHTML = bk.length ? '<h3>書籍の考え方</h3>' + bk.map(c => `<div class="book">${c.text}<small>${c.src}</small></div>`).join('') : '';
+  const bk = books(q.F); $('cBook').innerHTML = bk.length ? '<h3>書籍の考え方</h3>' + bk.map(c => `<div class="book">${esc(c.text)}<small>${esc(c.src)}</small></div>`).join('') : '';
   const paint = () => {
     const st = Object.fromEntries(rows.map(n => [n, simStat(q, n)])), ok = rows.filter(n => st[n]), mx = ok.length > 1 ? Math.max(...ok.map(n => st[n].ev)) : null;
     $('cRows').innerHTML = rows.map(n => { const x = C(n), s = st[n]; return `<tr data-n="${n}" class="${n === A ? 'a' : n === B ? 'b' : ''}"><td>${face(x)}${n === q.mi ? '<span class="tag">自分</span>' : n === q.bi ? '<span class="tag m">M</span>' : ''}</td><td>${pc(x[1])}</td>${s ? `<td>${p1(s.win)}</td><td>${p1(s.deal)}</td><td class="${s.ev === mx ? 'top' : ''}">${sgn(s.ev)}</td>` : '<td>…</td><td>…</td><td>…</td>'}</tr>`; }).join('');
@@ -1257,7 +1283,7 @@ async function onEvent(e, d) {
 async function run(saved) {
   const my = ++token, s0 = saved ? saved.snap : { length: cfg.length, start: Math.random() * 4 | 0 };
   const level = saved ? saved.level : cfg.level, ai = level === 2 ? mortalCpu : MJ.cpu(level);
-  TB = null; pend = []; if (!saved) clearRevs(); revs = saved ? loadRevs() : []; ver = saved ? saved.v || 1 : 2;
+  TB = null; pend = []; if (!saved) { clearRevs(); store.set('cur', null); } revs = saved ? loadRevs() : []; ver = saved ? saved.v || 1 : 2;
   G = new MJ.Game({ ...s0, agents: [human, ai, ai, ai].map((f, s) => agent(s, f)), on: onEvent, mj: feed }); G.level = level;
   ask = null; says = {}; open = null; naki = true; replay = saved ? saved.log.slice() : []; log = saved ? saved.log.slice() : [];
   seed = saved ? saved.seed : Math.random() * 2 ** 32 >>> 0;
@@ -1275,10 +1301,11 @@ async function run(saved) {
     draw(); await Promise.race([Promise.all(pend), sleep(4000)]); pend = [];
     if (my !== token) return;
     const dora = { d: g.indicators, u: g.uraInd };
-    const end = g.settle(r);
+    const end = g.settle(r); tally(g, r);
     // 結果画面で閉じても次の局から始まるように先に保存する
     seed = Math.random() * 2 ** 32 >>> 0; log = []; ver = 2;
-    if (end) { store.set('game', null); const f = g.final(), st = store.get('stats', { n: 0, sum: 0, top: 0 }), me = f.findIndex(x => x.s === 0) + 1; st.n++; st.sum += me; st.top += me === 1; store.set('stats', st); }
+    if (end) { store.set('game', null); const f = g.final(), st = store.get('stats', { n: 0, sum: 0, top: 0 }), me = f.findIndex(x => x.s === 0) + 1; st.n++; st.sum += me; st.top += me === 1; store.set('stats', st);
+      const q = revs; store.set('games', [...store.get('games', []), { d: Date.now(), len: g.length, lv: level, rank: me, sc: g.scores[0], pt: +f[me - 1].pt.toFixed(1), c: store.get('cur', {}), ...(q.length ? { rt: +rating(q).toFixed(1), nj: q.length } : {}) }].slice(-1000)); store.set('cur', null); }
     else store.set('game', { v: 2, snap: g.snapshot(), seed, log, level });
     await result(r, before, dora, end);
     if (my !== token) return;
@@ -1287,11 +1314,43 @@ async function run(saved) {
   }
 }
 
+// ---------- 成績 ----------
+// 1局ごとの結果を数え、対局が終わったら1戦分として残す（すべて端末の中）
+function tally(g, r) {
+  const c = store.get('cur', null) || {}, add = (k, v = 1) => { c[k] = (c[k] || 0) + v; }, p = g.P[0], w = r.wins && r.wins.find(x => x.s === 0);
+  add('k'); if (p.riichi) add('ri'); if (p.melds.some(m => m.type !== 'ankan')) add('call');
+  if (w) { add('win'); add('wp', w.res.total); } if (r.type === 'ron' && r.from === 0) { add('deal'); add('dp', -r.delta[0]); }
+  if (r.type === 'draw') { add('dr'); if (r.tenpai.includes(0)) add('tp'); }
+  store.set('cur', c);
+}
+function statsDlg(lv = -1) {
+  const LV = ['やさしい', 'ふつう', 'Mortal'], all = store.get('games', []), l = all.filter(x => lv < 0 || x.lv === lv), old = store.get('stats', { n: 0, sum: 0, top: 0 }), miss = Math.max(0, old.n - all.length);
+  const n = l.length, sum = f => l.reduce((t, x) => t + (f(x) || 0), 0), c = k => sum(x => x.c[k]), K0 = c('k'), pct = (a, b) => b ? (a / b * 100).toFixed(1) + '%' : '−', avg = (a, b) => b ? Math.round(a / b) + '点' : '−', rt = l.filter(x => x.rt != null);
+  const kpi = a => `<div class="kpi">${a.map(([k, v]) => `<div>${k}<b>${v}</b></div>`).join('')}</div>`;
+  $('card2').innerHTML = `<h2>成績</h2><div class="seg" id="stF"></div>${n ? `${kpi([['対局', n + '戦'], ['平均順位', (sum(x => x.rank) / n).toFixed(2)], ['ポイント計', (sum(x => x.pt) > 0 ? '+' : '') + sum(x => x.pt).toFixed(1)]])}
+    <div>${[1, 2, 3, 4].map(k => { const m = l.filter(x => x.rank === k).length; return `<div class="bar" style="--p:${m / n * 100}%"><span>${k}位　${m}回</span><i></i><span>${pct(m, n)}</span></div>`; }).join('')}</div>
+    <h3>1局ごとの内容（${K0}局）</h3>${kpi([['和了率', pct(c('win'), K0)], ['放銃率', pct(c('deal'), K0)], ['リーチ率', pct(c('ri'), K0)], ['副露率', pct(c('call'), K0)], ['平均打点', avg(c('wp'), c('win'))], ['平均放銃', avg(c('dp'), c('deal'))], ['流局率', pct(c('dr'), K0)], ['流局時聴牌', pct(c('tp'), c('dr'))], ['Mortal評価', rt.length ? (rt.reduce((t, x) => t + x.rt * x.nj, 0) / rt.reduce((t, x) => t + x.nj, 0)).toFixed(1) : '−']])}
+    <h3>最近の対局</h3><table class="cmp"><thead><tr><th>日付</th><th>相手</th><th>順位</th><th>点数</th><th>評価</th></tr></thead><tbody>${l.slice(-20).reverse().map(x => { const d = new Date(x.d); return `<tr><td>${d.getMonth() + 1}/${d.getDate()} ${x.len === 'half' ? '半荘' : '東風'}</td><td>${LV[x.lv]}</td><td>${x.rank}位</td><td>${x.sc}</td><td>${x.rt ?? '−'}</td></tr>`; }).join('')}</tbody></table>
+    ${K0 < 300 ? '<p class="fine">和了率や放銃率は、数百局たまるまで大きくぶれます。</p>' : ''}` : '<p>まだ記録がありません。対局を最後まで打つと、ここに残ります。</p>'}
+    ${miss && lv < 0 ? `<p class="fine">このほかに、詳しい記録を始める前の${miss}戦があります（通算${old.n}戦　平均順位 ${(old.sum / old.n).toFixed(2)}　トップ ${old.top}回）。</p>` : ''}
+    <p class="fine">最後まで打った対局だけを数えます。記録はこの端末の中にあり、圏外でも見られます。</p><button id="c2" class="btn go">閉じる</button>`;
+  $('stF').innerHTML = [[-1, 'すべて'], ...LV.map((x, i) => [i, x])].map(([v, t]) => `<button data-v="${v}" aria-pressed="${v === lv}">${t}</button>`).join('');
+  $('stF').onclick = e => { const b = e.target.closest('button'); if (b) statsDlg(+b.dataset.v); };
+  $('veil2').hidden = false; $('card2').scrollTop = 0; $('c2').onclick = () => { $('veil2').hidden = true; };
+}
+
 // ---------- ダイアログ ----------
 const show = h => { $('card').innerHTML = h; $('veil').hidden = false; $('card').scrollTop = 0; $('card').focus({ preventScroll: true }); };
 const hide = () => { $('veil').hidden = true; };
 const pressed = id => new Promise(r => { $(id).onclick = r; });
 const sign = d => d > 0 ? `<span class="up">+${d}</span>` : d < 0 ? `<span class="dn">${d}</span>` : '0';
+// 和了者と自分以外の手牌。聴牌者を先に並べる
+function othersHands(g, r) {
+  const win = r.wins ? r.wins.map(w => w.s) : [];
+  const l = [1, 2, 3].filter(s => !win.includes(s)).map(s => { const p = g.P[s], ws = p.hand.length % 3 === 1 ? g.waitsOf(s) : []; return { s, p, ws }; }).sort((a, b) => !!b.ws.length - !!a.ws.length);
+  return l.length ? `<h3>ほかの人の手牌</h3><div class="oh">${l.map(({ s, p, ws }) => `<div><p><b>${WHO[s]}</b>${ws.length ? `<span class="tag">テンパイ</span>${p.riichi ? 'リーチ' : ''}<span>待ち</span>${row(ws.map(k => k * 4 + (k < 27 && k % 9 === 4 ? 1 : 0)))}${p.river.some(x => ws.includes(K(x.id))) ? 'フリテン' : ''}` : `<span>${SH(Math.max(1, MJ.shanten(MJ.countOf(p.hand), p.melds.length)))}</span>`}</p>
+    <div class="won">${row(p.hand.slice().sort((a, b) => a - b))}<div class="melds">${p.melds.map(m => meldHTML(m, s)).join('')}</div></div></div>`).join('')}</div>` : '';
+}
 async function result(r, before, dora, end) {
   const g = G, table = `<table><tbody>${[0, 1, 2, 3].map(s => `<tr class="${s ? '' : 'you'}"><td>${WHO[s]}</td><td>${sign(r.delta[s])}</td><td>${g.scores[s]}</td></tr>`).join('')}</tbody></table>`;
   const pages = r.wins ? r.wins.map(w => {
@@ -1303,9 +1362,10 @@ async function result(r, before, dora, end) {
       <ul class="yaku">${q.yaku.map(([n, h]) => `<li><span>${n}</span><span>${q.yakuman ? '役満' : h + '翻'}</span></li>`).join('')}</ul>
       <div class="total"><span>${q.yakuman ? '' : `${q.fu}符 ${q.han}翻　`}${q.name}　${pay}</span><b>${q.total}点</b></div>`;
   }) : [`<h2>${r.name}</h2><p class="fine">${before.name} ${before.honba}本場</p><p>${r.type === 'abort' ? `${WHO[r.who]}が宣言しました。同じ局をやり直します。` : `テンパイ：${r.tenpai.map(s => WHO[s]).join('、') || 'なし'}`}</p>`];
+  const others = othersHands(g, r);
   for (let i = 0; i < pages.length; i++) {
     const last = i === pages.length - 1;
-    show(pages[i] + (last ? table + (r.wins ? '<p class="fine">増減は本場・供託を含みます。</p>' : '') : '') + `<button id="next" class="btn go">${!last ? '次の和了' : end ? '最終結果へ' : '次の局へ'}</button>`);
+    show(pages[i] + (last ? table + (r.wins ? '<p class="fine">増減は本場・供託を含みます。</p>' : '') + `<div>${others}</div>` : '') + `<button id="next" class="btn go">${!last ? '次の和了' : end ? '最終結果へ' : '次の局へ'}</button>`);
     const kr = kyokuRevs(`${before.name} ${before.honba}本場`), d = kr.filter(q => q.grade > 1);
     if (last && kr.length) { const e = document.createElement('button'); e.className = 'btn'; e.textContent = d.length ? `Mortalと差があった判断を見る（${d.length}手）` : 'この局の解説を見る（大きな差なし）'; e.onclick = () => reviewDlg(0, d.length ? d : kr); $('next').before(e); }
     await pressed('next');
@@ -1359,7 +1419,7 @@ async function begin(sv) {
 }
 $('resume').onclick = () => begin(store.get('game'));
 $('start').onclick = () => begin(null);
-$('mSet').onclick = setupDlg;
+$('mSet').onclick = setupDlg; $('stBtn').onclick = () => statsDlg(); $('bkBtn').onclick = notesDlg;
 $('help').onclick = helpDlg;
 seg($('sLen'), [['east', '東風戦'], ['half', '半荘戦']], 'length'); const paintLv = () => seg($('sLv'), [[0, 'やさしい'], [1, 'ふつう'], [2, 'Mortal']], 'level'); paintLv();
 

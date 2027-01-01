@@ -80,10 +80,30 @@ export class Table {
     const a = g.actor(s), m = candidates(g, s, o), { obs, mask } = this.encode(this.st[a]), log = this.log[a].slice();
     const drawn = g.P[s].drawn, keys = [...m.keys()].filter(i => mask[i]);
     if (!keys.length) throw Error('Mortal の合法手と一致しません');
-    const q = await this.infer(obs, mask), best = bestOf(q, keys);
+    const obs0 = obs.slice(), q = await this.infer(obs, mask), best = bestOf(q, keys);
     let act = m.get(best);
     if (best === REACH) act = { a: 'discard', riichi: true, id: await this.reachTile(a, log, Object.assign(o.riichi.slice().sort((x, y) => (y === drawn) - (x === drawn)), { drawn })) };
-    return { q: [...q], best, act, keys };
+    // Mortal が入力として受け取っている「ひとり麻雀」計算（他家なし・ツモ和了のみ）のテンパイ率・和了率・打点期待値
+    const at = (row, k) => obs0[row * 34 + k], sp = {};
+    if (o.type === 'turn') for (const i of keys) if (i < 37) { const k = i < 34 ? i : (i - 34) * 9 + 4; if (at(961, k) > 0) sp[i] = [at(961, k), at(978, k), Math.round(at(995, k) * at(890, 0) * 30000)]; }
+    return { q: [...q], best, act, keys, sp, log, cands: m };
+  }
+  // 条件を1つだけ変えた局面を作り直して尋ね、何が判断を動かしたかを調べる
+  async whatIf(a, log, keys, kind) {
+    const mine = log.find(e => e.type === 'start_kyoku').tehais[a], held = t => mine.includes(t) || log.some(e => e.pai === t || (e.consumed || []).includes(t) || e.dora_marker === t);
+    const next = { E: 'S', S: 'W', W: 'N', N: 'E', P: 'F', F: 'C', C: 'P' }, free = Object.keys(next).filter(t => !held(next[t])).concat('ESWNPFC'.split(''));
+    let n = 0;
+    const ev = log.filter(e => !(kind === 'riichi' && /^reach/.test(e.type) && e.actor !== a)).map(e => {
+      if (kind === 'score' && e.type === 'start_kyoku') return { ...e, scores: [25000, 25000, 25000, 25000] };
+      if (kind === 'dora' && e.dora_marker) return { ...e, dora_marker: free[n++ % free.length] };
+      return e;
+    });
+    const st = this.w.new_state(a);
+    try {
+      for (const e of ev) this.apply(st, e);
+      const { obs, mask } = this.encode(st), ks = keys.filter(i => mask[i]); if (ks.length < 2) return null;
+      const q = await this.infer(obs, mask); return { q: [...q], keys: ks, best: bestOf(q, ks) };
+    } finally { this.w.drop_state(st); }
   }
 }
 

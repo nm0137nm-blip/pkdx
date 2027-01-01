@@ -1,6 +1,6 @@
 // 本体は通信できるとき最新版を取り、できないとき保存版で動かす。mortal/ は大きく変わらないので保存版を優先する
 // mortal/ の中身を変えたら V を上げる
-const V = 2, C = 'hitori-mahjong-' + V, CORE = ['./', 'manifest.webmanifest', 'icon.png'];
+const V = 3, C = 'hitori-mahjong-' + V, CORE = ['./', 'manifest.webmanifest', 'icon.png'];
 const BIG = ['mortal.mjs', 'worker.mjs', 'encoder.js', 'encoder_bg.wasm', 'sha256.mjs', 'ort.min.mjs', 'ort-wasm-simd-threaded.mjs', 'ort-wasm-simd-threaded.wasm'].map(f => 'mortal/' + f);
 self.addEventListener('install', e => e.waitUntil((async () => {
   const c = await caches.open(C); await c.addAll(CORE);

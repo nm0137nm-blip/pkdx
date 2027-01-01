@@ -9,6 +9,14 @@ CPU 3人と打つ4人リーチ麻雀。`index.html` だけでも遊べ、`mortal
 
 モデル（Mortal-S42 の `model.onnx`、43,673,425 bytes）は同梱しない。利用者が画面から選び、SHA-256 を確認して端末に保存する。
 
+## 定量比較（シミュレーション）
+
+`rollout()` は、見えていない牌を公開情報と矛盾しないように配り直し、候補の手を選んだあと局の終わりまで打つ。画面では候補ごとに同じ400通りの配り方で比べ、和了率・放銃率・局収支を出す。
+
+Mortal 同士の自動対局と照合した結果（調整に使っていない358局面）: 和了率 予測23.5% / 実際23.5%、放銃率 10.6% / 12.0%、局収支 +409 / +364（±251）。個々の局面で「誰に放銃するか」を当てる力は弱い（放銃の相関はほぼ0）。
+
+`notes.json`（任意・コミットしない）を置くと、条件に合う場面で書籍ノートの要約を解説に表示する。
+
 ## ライセンス
 
 - `mortal/encoder.js`, `encoder_bg.wasm` … [Mortal](https://github.com/Equim-chan/Mortal) の libriichi を WASM 化したもの。AGPL-3.0-or-later（`mortal/LICENSE.AGPL`）。生成手順は `mortal/build_browser_encoder.py`。これと組み合わせて配信するため、`mahjong/` 全体を AGPL-3.0-or-later で提供する

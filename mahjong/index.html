@@ -91,6 +91,7 @@ h1,h2,h3,p{margin:0}
 .fact .a{background:#f3dcc8}.fact .b{background:#d9ecef}
 .say2{background:#f3e2d2;border-radius:10px;padding:10px 12px}
 .oh{display:grid;gap:10px}.oh>div{display:grid;gap:4px}.oh .won{gap:4px 8px}.oh .row{gap:1px}.oh p{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;--w:20px}
+.ev{display:grid;gap:14px}.cats .bar{grid-template-columns:150px 1fr 44px}.cats small{display:block;font-size:13px;color:#7b4c55}.ks td:first-child{display:table-cell}
 .kpi{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.kpi div{background:#f3e2d2;border-radius:10px;padding:8px 10px;font-size:13px;color:#7b4c55}.kpi b{display:block;font-size:20px;color:#35121b;font-variant-numeric:tabular-nums}
 .book{border-radius:10px;background:#f3e2d2;padding:10px 12px;font-size:15px}.book small{display:block;font-size:13px;color:#7b4c55}
 #tools{display:flex;gap:6px;justify-content:center}
@@ -1042,7 +1043,7 @@ async function initMortal() {
 const addRev = v => { revs.push(v); store.set('rv.' + (revs.length - 1), v); store.set('rvn', revs.length); };
 const keepRev = q => { const i = revs.indexOf(q); if (i >= 0) store.set('rv.' + i, q); };
 const loadRevs = () => { const n = store.get('rvn'); return n == null ? store.get('rev', []) : [...Array(n).keys()].map(i => store.get('rv.' + i)).filter(Boolean); };
-const clearRevs = () => { try { for (const k of Object.keys(localStorage)) if (/^mj\.(rv\.|rvn$|rev$|lg\.)/.test(k)) localStorage.removeItem(k); } catch { /* 保存できない環境 */ } };
+const clearRevs = () => { try { for (const k of Object.keys(localStorage)) if (/^mj\.(rv\.|rvn$|rvd$|rev$|lg\.)/.test(k)) localStorage.removeItem(k); } catch { /* 保存できない環境 */ } };
 // 書籍カード：端末から読み込んだものを優先し、なければ同じ場所に置かれた notes.json を使う
 const NKEYS = 'turn riichi threat t sh canReach waitKinds honorWait closed last rank best myHonor bestHonor myDora bestDora myDanger bestDanger slow fast'.split(' ');
 const esc = x => String(x).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
@@ -1199,14 +1200,14 @@ const OP = { '>=': (a, b) => a >= b, '<=': (a, b) => a <= b, '=': (a, b) => a ==
 const books = F => notes.filter(c => c.when.every(w => { const [, k, o, v] = w.match(/^(\w+)(>=|<=|=)(-?\d+)$/); return OP[o](F[k], +v); })).sort((a, b) => b.when.length - a.when.length).slice(0, 2);
 const softmax = (q, keys) => { const m = Math.max(...keys.map(i => q[i])), e = keys.map(i => Math.exp((q[i] - m) / .1)), t = e.reduce((a, b) => a + b, 0); return Object.fromEntries(keys.map((i, n) => [i, e[n] / t])); };
 let dlgNo = 0;
-function reviewDlg(i, list = revs) {
-  const q = list[i], el = $('card2'), close = () => { simJob++; $('veil2').hidden = true; };
-  const nav = `<div class="nav"><button class="btn" id="pv" ${i ? '' : 'disabled'}>前の判断</button><button class="btn" id="nx" ${i < list.length - 1 ? '' : 'disabled'}>次の判断</button></div><button id="c2" class="btn go">閉じる</button>`;
+function reviewDlg(i, list = revs, back = null) {
+  const q = list[i], el = $('card2'), close = () => { simJob++; if (back) { dlgNo++; back(); } else $('veil2').hidden = true; };
+  const nav = `<div class="nav"><button class="btn" id="pv" ${i ? '' : 'disabled'}>前の判断</button><button class="btn" id="nx" ${i < list.length - 1 ? '' : 'disabled'}>次の判断</button></div><button id="c2" class="btn go">${back ? '評価に戻る' : '閉じる'}</button>`;
   const ids = q.hand.slice().sort((a, b) => (a === q.drawn) - (b === q.drawn) || a - b);
   const top = `<h2 class="g${q.grade}">${GR[q.grade]}</h2><p class="fine">${q.head}${q.call ? `　${WHO[q.call[1]]}の${nameOf(q.call[0])}に対して` : ''}</p>
     <div class="won">${row(ids)}${q.call ? T(q.call[0], 'side') : ''}<div class="melds">${q.melds.map(m => meldHTML(m, 0)).join('')}</div></div>
     <div class="dor"><span>ドラ表示 ${row(q.dora)}</span></div>`;
-  const wire = () => { $('veil2').hidden = false; $('pv').onclick = () => reviewDlg(i - 1, list); $('nx').onclick = () => reviewDlg(i + 1, list); $('c2').onclick = close; };
+  const wire = () => { $('veil2').hidden = false; $('pv').onclick = () => reviewDlg(i - 1, list, back); $('nx').onclick = () => reviewDlg(i + 1, list, back); $('c2').onclick = close; };
   simJob++; el.scrollTop = 0; const dlg = ++dlgNo;
   if (!q.all) { // 以前の版の記録
     el.innerHTML = `${top}<div>${q.top.map(([n, p, me]) => `<div class="bar ${me ? 'me' : ''}" style="--p:${p * 100}%"><span>${n}${me ? '（あなた）' : ''}</span><i></i><span>${pc(p)}</span></div>`).join('')}</div><ul class="why">${q.why.map(y => `<li>${y}</li>`).join('')}</ul>${nav}`; wire(); return;
@@ -1266,6 +1267,56 @@ $('coach').onclick = () => { if (revs.length) reviewDlg(revs.length - 1); };
 $('tCo').onclick = () => { cfg.coach = !cfg.coach; saveCfg(); drawMe(); };
 // mjai-reviewer と同じ式: 100 × (各判断の相対評価の平均)^2
 const rating = l => 100 * (l.reduce((t, q) => t + q.c, 0) / l.length) ** 2;
+// ---------- 評価 ----------
+const CATS = ['手作り', 'リーチ判断', '他家リーチへの対応', '鳴き'];
+const catOf = q => q.call ? 3 : q.mi === 37 || q.bi === 37 ? 1 : q.F && q.F.riichi ? 2 : 0;
+// 判断の集まり → 保存できる形の要約。cat は [評価値の近さの合計, 判断数, 大きな差の数]
+function summary(l) {
+  const cat = CATS.map(() => [0, 0, 0]); for (const q of l) { const c = cat[catOf(q)]; c[0] += q.c; c[1]++; c[2] += q.grade === 3; }
+  return { rt: +rating(l).toFixed(1), nj: l.length, same: l.filter(q => q.c === 1).length, big: l.filter(q => q.grade === 3).length, cat: cat.map(c => [+c[0].toFixed(3), c[1], c[2]]) };
+}
+const kpis = a => `<div class="kpi">${a.map(([k, v]) => `<div>${k}<b>${v}</b></div>`).join('')}</div>`;
+// 鳴きは2択で評価点が両極端になるため、種類どうしは「大きな差がなかった割合」で比べる
+const fine = c => 100 * (1 - c[2] / c[1]);
+const catBars = cat => cat.map((c, i) => c[1] ? `<div class="bar" style="--p:${fine(c)}%"><span>${CATS[i]}<small>${c[1]}判断・大きな差${c[2]}手</small></span><i></i><span>${fine(c).toFixed(0)}%</span></div>` : '').join('') + '<p class="fine">大きな差がなかった判断の割合です。</p>';
+// 1局の評価。点の増減と判断の良し悪しを分けて伝える
+function kyokuEval(kr, r) {
+  if (!kr.length) return M && cfg.coach ? '<h3>この局の評価</h3><p>評価できる判断がありませんでした。</p>' : '';
+  const e = summary(kr), d = r.delta[0], say = [];
+  if (r.type === 'ron' && r.from === 0) {
+    const q = kr[kr.length - 1], x = q.all && q.all.find(y => y[0] === q.mi);
+    if (x && x[2] && x[2].id === r.wins[0].id && !q.call) say.push(q.grade < 2 ? `放銃した${nameOf(x[2].id)}は、Mortalも${q.grade ? '有力と見ていた' : '同じ選択をした'}牌です。結果だけで失敗とは言えません。` : `放銃した${nameOf(x[2].id)}は、Mortalの推奨度が${pc(q.mp)}でした。Mortalの選択は${q.best}です。`);
+  }
+  if (!say.length && d < 0 && !e.big && e.rt >= 90) say.push('点は減りましたが、判断はMortalとほぼ同じです。');
+  if (d > 0 && e.big) say.push(`点は増えましたが、大きな差のある判断が${e.big}手ありました。`);
+  return `<h3>この局の評価</h3>${kpis([['評価', e.rt.toFixed(0)], ['一致', `${e.same}/${e.nj}`], ['大きな差', e.big + '手']])}${say.map(t => `<p class="say2">${t}</p>`).join('')}`;
+}
+// 1対局の評価。l は判断の記録（直前の対局だけ残っている）
+function gameEval(x, l) {
+  if (x.rt == null) return '<p class="fine">この対局にはMortalの評価がありません。Mortalを読み込み、「解説」を表示にして打つと、対局後に評価が出ます。</p>';
+  const past = store.get('games', []).filter(y => y.rt != null && y.d < x.d), n = past.reduce((t, y) => t + y.nj, 0), av = n ? past.reduce((t, y) => t + y.rt * y.nj, 0) / n : null, say = [];
+  if (av != null && past.length >= 3) say.push(Math.abs(x.rt - av) < 3 ? `評価はこれまでの平均（${av.toFixed(1)}）と同じくらいです。` : `評価はこれまでの平均（${av.toFixed(1)}）より${Math.abs(x.rt - av).toFixed(1)}${x.rt > av ? '高い' : '低い'}結果です。`);
+  const w = (x.cat || []).map((c, i) => [i, c[1] >= 5 ? fine(c) : 999, c[2]]).filter(c => c[1] < 999).sort((a, b) => a[1] - b[1]);
+  if (w.length > 1 && w[0][2] && w[w.length - 1][1] - w[0][1] >= 10) say.push(`大きな差の割合がいちばん高かったのは「${CATS[w[0][0]]}」、低かったのは「${CATS[w[w.length - 1][0]]}」です。`);
+  const bad = l.filter(q => q.grade > 1).sort((a, b) => b.grade - a.grade || a.mp - b.mp).slice(0, 8), ks = x.c && x.c.ks || [];
+  return `<h3>Mortalによる評価</h3>${kpis([['評価（100点中）', x.rt.toFixed(1)], ...(x.same != null ? [['一致率', Math.round(x.same / x.nj * 100) + '%'], ['大きな差', x.big + '手']] : [])])}
+    ${say.length ? `<p class="say2">${say.join('')}</p>` : ''}${x.cat ? `<div class="cats"><h3>判断の種類ごと</h3>${catBars(x.cat)}</div>` : ''}
+    ${ks.length ? `<div><h3>局ごと</h3><table class="cmp ks"><thead><tr><th>局</th><th>収支</th><th>評価</th><th>大きな差</th></tr></thead><tbody>${ks.map(k => `<tr data-k="${k[0]}"><td>${k[0]}</td><td>${sign(k[1])}</td><td>${k[2] ?? '−'}</td><td>${k[3] == null ? '−' : k[3] + '手'}</td></tr>`).join('')}</tbody></table></div>` : ''}
+    ${bad.length ? `<div class="list"><h3>見直したい判断</h3>${bad.map((q, i) => `<button data-i="${i}"><span class="tag ${q.grade === 3 ? '' : 'm'}">${GR[q.grade]}</span> ${q.head}<br>${q.me} → ${q.best}</button>`).join('')}</div>` : ''}
+    <p class="fine">${l.length && ks.length ? '局の行を押すと、その局の判断を見られます。' : ''}評価は打牌がMortalの評価値にどれだけ近いかを表し、mjai-reviewerと同じ計算式です。段位や勝率ではありません。1局や1種類だけの数字は、判断数が少なく大きくぶれます。</p>`;
+}
+function wireEval(el, l, back) {
+  const bad = l.filter(q => q.grade > 1).sort((a, b) => b.grade - a.grade || a.mp - b.mp).slice(0, 8);
+  el.onclick = e => {
+    const b = e.target.closest('button[data-i]'), k = e.target.closest('tr[data-k]');
+    if (b) reviewDlg(+b.dataset.i, bad, back); else if (k) { const q = l.filter(y => y.head.startsWith(k.dataset.k)); if (q.length) reviewDlg(0, q, back); }
+  };
+}
+function evalDlg(x, back) { // 成績から開く
+  const l = store.get('rvd') === x.d ? loadRevs() : [], d = new Date(x.d), again = () => evalDlg(x, back);
+  $('card2').innerHTML = `<h2>${x.rank}位　${x.sc}点</h2><p class="fine">${d.getMonth() + 1}/${d.getDate()} ${x.len === 'half' ? '半荘戦' : '東風戦'}</p><div id="ev2" class="ev">${gameEval(x, l)}</div>${x.rt != null && !l.length ? '<p class="fine">1手ずつの記録は、直前の対局だけ残ります。</p>' : ''}<button id="c2" class="btn go">成績に戻る</button>`;
+  $('veil2').hidden = false; $('card2').scrollTop = 0; wireEval($('ev2'), l, again); $('c2').onclick = back;
+}
 const kyokuRevs = h => revs.filter(q => q.head.startsWith(h));
 
 async function say(s, t, ms = 750) { says[s] = t; draw(); await sleep(ms); delete says[s]; }
@@ -1301,11 +1352,11 @@ async function run(saved) {
     draw(); await Promise.race([Promise.all(pend), sleep(4000)]); pend = [];
     if (my !== token) return;
     const dora = { d: g.indicators, u: g.uraInd };
-    const end = g.settle(r); tally(g, r);
+    const end = g.settle(r); tally(g, r, before);
     // 結果画面で閉じても次の局から始まるように先に保存する
     seed = Math.random() * 2 ** 32 >>> 0; log = []; ver = 2;
     if (end) { store.set('game', null); const f = g.final(), st = store.get('stats', { n: 0, sum: 0, top: 0 }), me = f.findIndex(x => x.s === 0) + 1; st.n++; st.sum += me; st.top += me === 1; store.set('stats', st);
-      const q = revs; store.set('games', [...store.get('games', []), { d: Date.now(), len: g.length, lv: level, rank: me, sc: g.scores[0], pt: +f[me - 1].pt.toFixed(1), c: store.get('cur', {}), ...(q.length ? { rt: +rating(q).toFixed(1), nj: q.length } : {}) }].slice(-1000)); store.set('cur', null); }
+      const q = revs; store.set('games', [...store.get('games', []), { d: Date.now(), len: g.length, lv: level, rank: me, sc: g.scores[0], pt: +f[me - 1].pt.toFixed(1), c: store.get('cur', {}), ...(q.length ? summary(q) : {}) }].slice(-1000)); store.set('cur', null); store.set('rvd', store.get('games', []).at(-1)?.d); }
     else store.set('game', { v: 2, snap: g.snapshot(), seed, log, level });
     await result(r, before, dora, end);
     if (my !== token) return;
@@ -1316,11 +1367,13 @@ async function run(saved) {
 
 // ---------- 成績 ----------
 // 1局ごとの結果を数え、対局が終わったら1戦分として残す（すべて端末の中）
-function tally(g, r) {
+function tally(g, r, b) {
   const c = store.get('cur', null) || {}, add = (k, v = 1) => { c[k] = (c[k] || 0) + v; }, p = g.P[0], w = r.wins && r.wins.find(x => x.s === 0);
   add('k'); if (p.riichi) add('ri'); if (p.melds.some(m => m.type !== 'ankan')) add('call');
   if (w) { add('win'); add('wp', w.res.total); } if (r.type === 'ron' && r.from === 0) { add('deal'); add('dp', -r.delta[0]); }
   if (r.type === 'draw') { add('dr'); if (r.tenpai.includes(0)) add('tp'); }
+  const h = `${b.name} ${b.honba}本場`, q = kyokuRevs(h), e = q.length ? summary(q) : null;
+  (c.ks ??= []).push([h, r.delta[0], ...(e ? [Math.round(e.rt), e.big] : [])]);
   store.set('cur', c);
 }
 function statsDlg(lv = -1) {
@@ -1330,12 +1383,14 @@ function statsDlg(lv = -1) {
   $('card2').innerHTML = `<h2>成績</h2><div class="seg" id="stF"></div>${n ? `${kpi([['対局', n + '戦'], ['平均順位', (sum(x => x.rank) / n).toFixed(2)], ['ポイント計', (sum(x => x.pt) > 0 ? '+' : '') + sum(x => x.pt).toFixed(1)]])}
     <div>${[1, 2, 3, 4].map(k => { const m = l.filter(x => x.rank === k).length; return `<div class="bar" style="--p:${m / n * 100}%"><span>${k}位　${m}回</span><i></i><span>${pct(m, n)}</span></div>`; }).join('')}</div>
     <h3>1局ごとの内容（${K0}局）</h3>${kpi([['和了率', pct(c('win'), K0)], ['放銃率', pct(c('deal'), K0)], ['リーチ率', pct(c('ri'), K0)], ['副露率', pct(c('call'), K0)], ['平均打点', avg(c('wp'), c('win'))], ['平均放銃', avg(c('dp'), c('deal'))], ['流局率', pct(c('dr'), K0)], ['流局時聴牌', pct(c('tp'), c('dr'))], ['Mortal評価', rt.length ? (rt.reduce((t, x) => t + x.rt * x.nj, 0) / rt.reduce((t, x) => t + x.nj, 0)).toFixed(1) : '−']])}
-    <h3>最近の対局</h3><table class="cmp"><thead><tr><th>日付</th><th>相手</th><th>順位</th><th>点数</th><th>評価</th></tr></thead><tbody>${l.slice(-20).reverse().map(x => { const d = new Date(x.d); return `<tr><td>${d.getMonth() + 1}/${d.getDate()} ${x.len === 'half' ? '半荘' : '東風'}</td><td>${LV[x.lv]}</td><td>${x.rank}位</td><td>${x.sc}</td><td>${x.rt ?? '−'}</td></tr>`; }).join('')}</tbody></table>
+    ${(() => { const t = CATS.map(() => [0, 0, 0]); for (const x of l) if (x.cat) x.cat.forEach((y, i) => y.forEach((v, j) => { t[i][j] += v; })); return t.some(y => y[1]) ? `<div class="cats"><h3>判断の種類ごとの評価</h3>${catBars(t)}</div>` : ''; })()}
+    <h3>最近の対局</h3><p class="fine">行を押すと、その対局の評価を見られます。</p><table class="cmp"><thead><tr><th>日付</th><th>相手</th><th>順位</th><th>点数</th><th>評価</th></tr></thead><tbody>${l.slice(-20).reverse().map(x => { const d = new Date(x.d); return `<tr data-d="${x.d}"><td>${d.getMonth() + 1}/${d.getDate()} ${x.len === 'half' ? '半荘' : '東風'}</td><td>${LV[x.lv]}</td><td>${x.rank}位</td><td>${x.sc}</td><td>${x.rt ?? '−'}</td></tr>`; }).join('')}</tbody></table>
     ${K0 < 300 ? '<p class="fine">和了率や放銃率は、数百局たまるまで大きくぶれます。</p>' : ''}` : '<p>まだ記録がありません。対局を最後まで打つと、ここに残ります。</p>'}
     ${miss && lv < 0 ? `<p class="fine">このほかに、詳しい記録を始める前の${miss}戦があります（通算${old.n}戦　平均順位 ${(old.sum / old.n).toFixed(2)}　トップ ${old.top}回）。</p>` : ''}
     <p class="fine">最後まで打った対局だけを数えます。記録はこの端末の中にあり、圏外でも見られます。</p><button id="c2" class="btn go">閉じる</button>`;
   $('stF').innerHTML = [[-1, 'すべて'], ...LV.map((x, i) => [i, x])].map(([v, t]) => `<button data-v="${v}" aria-pressed="${v === lv}">${t}</button>`).join('');
   $('stF').onclick = e => { const b = e.target.closest('button'); if (b) statsDlg(+b.dataset.v); };
+  $('card2').onclick = e => { const t = e.target.closest('tr[data-d]'), x = t && all.find(y => y.d === +t.dataset.d); if (x) evalDlg(x, () => statsDlg(lv)); };
   $('veil2').hidden = false; $('card2').scrollTop = 0; $('c2').onclick = () => { $('veil2').hidden = true; };
 }
 
@@ -1365,7 +1420,7 @@ async function result(r, before, dora, end) {
   const others = othersHands(g, r);
   for (let i = 0; i < pages.length; i++) {
     const last = i === pages.length - 1;
-    show(pages[i] + (last ? table + (r.wins ? '<p class="fine">増減は本場・供託を含みます。</p>' : '') + `<div>${others}</div>` : '') + `<button id="next" class="btn go">${!last ? '次の和了' : end ? '最終結果へ' : '次の局へ'}</button>`);
+    show(pages[i] + (last ? table + (r.wins ? '<p class="fine">増減は本場・供託を含みます。</p>' : '') + `<div class="ev">${kyokuEval(kyokuRevs(`${before.name} ${before.honba}本場`), r)}</div><div>${others}</div>` : '') + `<button id="next" class="btn go">${!last ? '次の和了' : end ? '最終結果へ' : '次の局へ'}</button>`);
     const kr = kyokuRevs(`${before.name} ${before.honba}本場`), d = kr.filter(q => q.grade > 1);
     if (last && kr.length) { const e = document.createElement('button'); e.className = 'btn'; e.textContent = d.length ? `Mortalと差があった判断を見る（${d.length}手）` : 'この局の解説を見る（大きな差なし）'; e.onclick = () => reviewDlg(0, d.length ? d : kr); $('next').before(e); }
     await pressed('next');
@@ -1374,12 +1429,9 @@ async function result(r, before, dora, end) {
 }
 async function finish() {
   const f = G.final(), me = f.findIndex(x => x.s === 0) + 1;
-  show(`<h2>あなたは${me}位</h2><table><thead><tr><th>順位</th><th>点数</th><th>ポイント</th></tr></thead><tbody>${f.map((x, i) => `<tr class="${x.s ? '' : 'you'}"><td>${i + 1}位 ${WHO[x.s]}</td><td>${x.score}</td><td>${sign(+x.pt.toFixed(1))}</td></tr>`).join('')}</tbody></table><div id="sum" class="list"></div><button id="next" class="btn go">タイトルへ</button>`);
-  if (revs.length) {
-    const l = revs, bad = l.filter(q => q.grade > 1).sort((a, b) => a.mp - b.mp || a.c - b.c).slice(0, 8);
-    $('sum').innerHTML = `<h3>Mortalの講評</h3><p>評価 <b>${rating(l).toFixed(1)}</b> / 100　一致率 ${Math.round(l.filter(q => q.c === 1).length / l.length * 100)}%　大きな差 ${l.filter(q => q.grade === 3).length}手（${l.length}判断中）</p>${bad.map((q, i) => `<button data-i="${i}">${q.head}　${q.me} → ${q.best}</button>`).join('')}<p class="fine">評価は mjai-reviewer と同じ計算式です。段位や勝率ではありません。</p>`;
-    $('sum').onclick = e => { const b = e.target.closest('button'); if (b) reviewDlg(+b.dataset.i, bad); };
-  }
+  show(`<h2>あなたは${me}位</h2><table><thead><tr><th>順位</th><th>点数</th><th>ポイント</th></tr></thead><tbody>${f.map((x, i) => `<tr class="${x.s ? '' : 'you'}"><td>${i + 1}位 ${WHO[x.s]}</td><td>${x.score}</td><td>${sign(+x.pt.toFixed(1))}</td></tr>`).join('')}</tbody></table><div id="sum" class="ev"></div><button id="next" class="btn go">タイトルへ</button>`);
+  const x = store.get('games', []).at(-1), l = revs;
+  if (x) { $('sum').innerHTML = gameEval(x, l); wireEval($('sum'), l, null); }
   await pressed('next'); hide();
 }
 const YAKU = [

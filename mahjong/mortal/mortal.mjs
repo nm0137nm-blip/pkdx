@@ -35,6 +35,7 @@ export function candidates(g, s, o) {
 const bestOf = (q, keys) => [...keys].reduce((b, i) => b < 0 || q[i] > q[b] ? i : b, -1);
 
 export class Table {
+  kinds = 2; // whatIf が場・供託・赤の条件に対応している印
   // infer(obs Float32Array, mask Uint8Array) → Promise<46個のQ値>
   constructor(wasm, infer) { this.w = wasm; this.infer = infer; this.st = [0, 0, 0, 0]; this.log = [[], [], [], []]; }
   apply(st, ev) {
@@ -88,7 +89,7 @@ export class Table {
     if (o.type === 'turn') for (const i of keys) if (i < 37) { const k = i < 34 ? i : (i - 34) * 9 + 4; if (at(961, k) > 0) sp[i] = [at(961, k), at(978, k), Math.round(at(995, k) * at(890, 0) * 30000)]; }
     return { q: [...q], best, act, keys, sp, log, cands: m };
   }
-  // 条件を1つだけ変えた局面を作り直して尋ね、何が判断を動かしたかを調べる
+  // 条件を1つだけ変えた局面を作り直して尋ね、何が判断を動かしたかを調べる（kind が空なら元の局面のまま）
   async whatIf(a, log, keys, kind) {
     const mine = log.find(e => e.type === 'start_kyoku').tehais[a], held = t => mine.includes(t) || log.some(e => e.pai === t || (e.consumed || []).includes(t) || e.dora_marker === t);
     const next = { E: 'S', S: 'W', W: 'N', N: 'E', P: 'F', F: 'C', C: 'P' }, free = Object.keys(next).filter(t => !held(next[t])).concat('ESWNPFC'.split(''));
@@ -96,13 +97,16 @@ export class Table {
     const ev = log.filter(e => !(kind === 'riichi' && /^reach/.test(e.type) && e.actor !== a)).map(e => {
       if (kind === 'score' && e.type === 'start_kyoku') return { ...e, scores: [25000, 25000, 25000, 25000] };
       if (kind === 'dora' && e.dora_marker) return { ...e, dora_marker: free[n++ % free.length] };
+      if (kind === 'wind' && e.type === 'start_kyoku') return { ...e, bakaze: 'E' };
+      if (kind === 'pot' && e.type === 'start_kyoku') return { ...e, honba: 0, kyotaku: 0 };
+      if (kind === 'red') return JSON.parse(JSON.stringify(e).replace(/"(5[mps])r"/g, '"$1"'));
       return e;
     });
     const st = this.w.new_state(a);
     try {
       for (const e of ev) this.apply(st, e);
-      const { obs, mask } = this.encode(st), ks = keys.filter(i => mask[i]); if (ks.length < 2) return null;
-      const q = await this.infer(obs, mask); return { q: [...q], keys: ks, best: bestOf(q, ks) };
+      const { obs, mask } = this.encode(st), at = i => kind === 'red' && i > 33 && i < 37 ? (i - 34) * 9 + 4 : i, ks = keys.filter(i => mask[at(i)]); if (ks.length < 2) return null;
+      const r = await this.infer(obs, mask), q = [...r].map((x, i) => r[at(i)]); return { q: [...q], keys: ks, best: bestOf(q, ks) };
     } finally { this.w.drop_state(st); }
   }
 }

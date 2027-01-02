@@ -82,6 +82,7 @@ h1,h2,h3,p{margin:0}
 .g0{color:#8fe3c0}.g1{color:#ffe08a}.g2{color:#ffb27a}.g3{color:#ff8f8f}
 .card .g0{color:#0c6b53}.card .g1{color:#7a5a00}.card .g2{color:#a84a00}.card .g3{color:#b3223a}
 .bar{display:grid;grid-template-columns:118px 1fr 56px;gap:8px;align-items:center;font-size:14px;padding:3px 0}.bar i{height:12px;border-radius:6px;background:#e3cbb8;overflow:hidden}.bar i::before{content:"";display:block;height:100%;width:var(--p);background:#b3223a}.bar.me{font-weight:700}.bar span:last-child{text-align:right}
+.iv{display:grid;gap:8px;background:#fff6e9;border-radius:8px;padding:10px 12px}.iv>b{font-size:13px;color:#0e6d80}.iv div{display:grid;grid-template-columns:6.5em 1fr;gap:2px 8px;align-items:center;font-size:15px}.iv i{height:8px;border-radius:4px;background:linear-gradient(90deg,#0e6d80 var(--p),#ead8c6 0)}.iv .neg i{background:linear-gradient(90deg,#b5213a var(--p),#ead8c6 0)}.iv small{grid-column:2;font-size:13px;color:#6d4b50}
 .why{margin:0;padding-left:1.2em;display:grid;gap:6px}
 .fact{display:grid;grid-template-columns:1fr 1fr;gap:10px}.fact div{background:#f3e2d2;border-radius:10px;padding:10px;font-size:14px}.fact b{display:block;font-size:16px}
 .nav{display:grid;grid-template-columns:1fr 1fr;gap:10px}.btn:disabled{opacity:.4}
@@ -1393,12 +1394,19 @@ function reviewDlg(i, list = revs, back = null) {
   el.innerHTML = `${top}<div id="cEx" class="ex"></div><div><h3>候補の比較</h3><table class="cmp"><thead><tr><th>候補</th><th>推奨度</th><th>和了</th><th>放銃</th><th>局収支</th><th>順位</th></tr></thead><tbody id="cRows"></tbody></table><p class="fine" id="cMsg" role="status"></p></div>
     <details id="cAdd"><summary>ほかの候補を加える</summary><div class="add" id="cMore"></div></details>
     <div class="fact" id="cFact"></div><p class="say2" id="cSay"></p>
-    <details><summary>数字の見方</summary><p class="fine">推奨度はMortalの評価値を比率に直したもの。Mortalは「局のあとの順位点がどれだけ良くなるか」を学習していて、和了率そのものは出しません。和了・放銃・局収支は、見えていない牌を配り直して局の終わりまで打つ計算を${WORLDS}回くり返した値です。比べている2つの差が誤差の範囲なら、その2つだけ${DEEP}回まで増やします。計算中の打ち手はMortalより単純なCPUなので、細かい差より大きな傾向を見てください。局収支はこの局だけの点数の期待値です。順位は、そのあと残りの局を最後まで進めた時の平均順位で、小さいほど良い値です。残りの局はMortal同士の対局3000局の結果から引き、4人が同じ強さとみなします。点差に合わせた打ち方の変化は含みません。Mortalは理由を出力しないため、解説は牌の形・安全度・計算結果と、条件を変えて聞き直した結果から組み立てています。</p></details>${nav}`;
+    <details><summary>数字の見方</summary><p class="fine">推奨度はMortalの評価値を比率に直したもの。Mortalは「局のあとの順位点がどれだけ良くなるか」を学習していて、和了率そのものは出しません。和了・放銃・局収支は、見えていない牌を配り直して局の終わりまで打つ計算を${WORLDS}回くり返した値です。比べている2つの差が誤差の範囲なら、その2つだけ${DEEP}回まで増やします。計算中の打ち手はMortalより単純なCPUなので、細かい差より大きな傾向を見てください。局収支はこの局だけの点数の期待値です。順位は、そのあと残りの局を最後まで進めた時の平均順位で、小さいほど良い値です。残りの局はMortal同士の対局3000局の結果から引き、4人が同じ強さとみなします。点差に合わせた打ち方の変化は含みません。Mortalは理由を出力しないため、解説は牌の形・安全度・計算結果と、条件を変えて聞き直した結果から組み立てています。「何が効いているか」は、条件を1つ外してMortalに聞き直し、2つの手の評価の差がどれだけ縮んだかです。条件どうしが影響し合うので、足しても100%にはなりません。</p></details>${nav}`;
   wire();
+  // 条件を1つずつ外してMortalに聞き直した結果。差を縮めた条件ほど、推奨を強く後押ししていたことになる
+  const whys = () => {
+    const v = q.iv; if (!v || !v.r.length) return '';
+    const l = v.r.slice().sort((x, y) => (y[2] !== q.bi) - (x[2] !== q.bi) || Math.abs(y[1]) - Math.abs(x[1])), on = l.filter(x => x[2] !== q.bi || Math.abs(x[1]) >= .1), off = l.filter(x => !on.includes(x)).map(x => x[0]).join('・');
+    const say = ([, c, b]) => b !== q.bi ? `外すと推奨は${nm(b)}に変わる` : c > 0 ? `推奨を後押し（差の${Math.round(c * 100)}%）` : `${nm(v.o)}寄りに働く`;
+    return `<div class="iv"><b>何が効いているか</b>${on.length ? `<span class="fine">${nm(q.bi)}と${nm(v.o)}の差</span>` : ''}${on.map(x => `<div class="${x[1] < 0 ? 'neg' : ''}"><span>${x[0]}</span><i style="--p:${Math.round(Math.min(1, Math.abs(x[1])) * 100)}%"></i><small>${say(x)}</small></div>`).join('')}${off ? `<span class="fine">${off}は、ほとんど影響していません。</span>` : ''}</div>`;
+  };
   const talk = () => {
-    const sim = Object.fromEntries([...rows, q.bi].map(n => [n, simStat(q, n)]).filter(x => x[1] && x[1].n >= 64)), d = coach(q, sim), bk = bookFor(q, d), chg = (q.ifs || []).filter(y => /変わります/.test(y));
+    const sim = Object.fromEntries([...rows, q.bi].map(n => [n, simStat(q, n)]).filter(x => x[1] && x[1].n >= 64)), d = coach(q, sim), bk = bookFor(q, d), chg = q.iv ? [] : (q.ifs || []).filter(y => typeof y === 'string' && /変わります/.test(y));
     const head = d.same ? (q.grade === 0 && d.ai !== d.bi && d.t !== 'none' && d.t !== 'win' ? `正解です。${d.head}` : d.head.replace(/^(?!正解)/, '正解です。')) : q.grade === 1 ? `ほぼ互角です。${d.head}` : d.head;
-    $('cEx').innerHTML = `<p class="hd">${head}</p>${d.same && d.ai !== d.bi ? `<p class="fine">次の候補${d.ai <= 36 ? 'の' + d.A : '「' + IDX(d.ai) + '」'}との比較です。</p>` : ''}<ul class="why">${[...d.why, ...chg].map(y => `<li>${y}</li>`).join('')}</ul>${!d.same && q.grade > 1 && d.next ? `<p class="nx"><b>次から</b>${d.next}</p>` : ''}${bk ? `<p class="bk"><b>${esc(bk.src)}</b>${bk.text}</p>` : ''}`;
+    $('cEx').innerHTML = `<p class="hd">${head}</p>${d.same && d.ai !== d.bi ? `<p class="fine">次の候補${d.ai <= 36 ? 'の' + d.A : '「' + IDX(d.ai) + '」'}との比較です。</p>` : ''}<ul class="why">${[...d.why, ...chg].map(y => `<li>${y}</li>`).join('')}</ul>${whys()}${!d.same && q.grade > 1 && d.next ? `<p class="nx"><b>次から</b>${d.next}</p>` : ''}${bk ? `<p class="bk"><b>${esc(bk.src)}</b>${bk.text}</p>` : ''}`;
   };
   const paint = () => {
     talk(); const st = Object.fromEntries(rows.map(n => [n, simStat(q, n)])), ok = rows.filter(n => st[n]), mx = ok.length > 1 ? Math.max(...ok.map(n => st[n].ev)) : null;
@@ -1440,15 +1448,20 @@ function reviewDlg(i, list = revs, back = null) {
   if (q.sim && q.pd && rows.every(n => q.sim[n] && q.sim[n].rk)) { ready = true; refine(); } else { q.sim = null; go(); }
   // 条件を1つだけ変えてMortalに聞き直す
   (async () => {
-    const lg = store.get('lg.' + q.lg); if (!q.ifs && M && lg && q.all.length > 1) {
-      const V = q.V, a = (0 - V.start + 4) % 4, tb = M.table(), ks = [];
-      if (q.F.riichi) ks.push(['riichi', '他家のリーチがなければ', '']);
-      if (Math.max(...V.scores) - Math.min(...V.scores) >= 4000) ks.push(['score', '全員が同じ点数なら', '']);
-      if (q.dora1) ks.push(['dora', '手の中のドラがドラでなければ', '']);
-      const r = []; for (const [k, l, why] of ks) { try { const x = await tb.whatIf(a, lg.slice(0, q.ln), q.all.map(y => y[0]), k); if (x) { const P = softmax(x.q, x.keys); r.push(x.best !== q.bi ? `${l}、Mortalは${nm(x.best)}（${pc(P[x.best])}）に変わります。` : `${l}、${nm(q.bi)}のまま（推奨度${pc(C(q.bi)[1])}→${pc(P[q.bi])}）。`); } } catch (e) { console.warn(e); } }
-      q.ifs = r; keepRev(q);
+    const lg = store.get('lg.' + q.lg); if (!q.iv && M && lg && q.all.length > 1 && q.bi !== 43) {
+      const V = q.V, a = (0 - V.start + 4) % 4, tb = M.table(), ks = [], o = q.mi !== q.bi ? q.mi : q.all.find(x => x[0] !== q.bi)[0], ids = [...q.hand, ...q.melds.flatMap(m => m.tiles)], seen = ids.map(K);
+      if (q.F.riichi) ks.push(['riichi', '他家のリーチ']);
+      if (Math.max(...V.scores) - Math.min(...V.scores) >= 2000) ks.push(['score', '今の点差']);
+      if (tb.kinds && V.round >= 4 && !seen.includes(27) && !seen.includes(28)) ks.push(['wind', '南場']);
+      if (q.dora1) ks.push(['dora', '手のドラ']);
+      if (tb.kinds && ids.some(x => RED.has(x))) ks.push(['red', '手の赤']);
+      if (tb.kinds && V.honba + V.sticks > 1) ks.push(['pot', '本場と供託']);
+      // 推奨と相手の評価値の差が、条件を外した時に縮んだ割合。推奨が入れ替わった時は、新しい推奨を相手として測る（必ず1を超える）
+      const ask = async k => { try { const x = await tb.whatIf(a, lg.slice(0, q.ln), q.all.map(y => y[0]), k); return x && x.keys.includes(q.bi) && x.keys.includes(o) ? x : null; } catch (e) { console.warn(e); return null; } };
+      const base = await ask(''), r = [];
+      if (base && base.best === q.bi) { for (const [k, l] of ks) { const x = await ask(k); if (!x) continue; const z = x.best !== q.bi ? x.best : o, g = base.q[q.bi] - base.q[z]; r.push([l, +(1 - (x.q[q.bi] - x.q[z]) / Math.max(.01, g)).toFixed(3), x.best]); } q.iv = { o, r }; keepRev(q); }
     }
-    if (q.ifs && dlg === dlgNo) talk();
+    if (q.iv && dlg === dlgNo) talk();
   })();
 }
 $('coach').onclick = () => { if (revs.length) reviewDlg(revs.length - 1); };

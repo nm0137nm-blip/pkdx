@@ -1483,10 +1483,19 @@ function reviewDlg(i, list = revs, back = null) {
     const nw = l => l.map(x => x.replace('手の', '手の中の')).join('と');
     return [...Object.entries(by).map(([b, l]) => `決め手は${nw(l)}です。${l.map(x => IF[x]).join('、または')}、Mortalは${nm(+b)}${+b === q.mi ? '（あなたの選択）' : ''}を選びます。`), half.length && !Object.keys(by).length ? `${nm(v.o)}より${nm(q.bi)}が良い理由の大半は、${nw(half)}です。` : ''].filter(Boolean);
   };
+  // 点差の目安：Mortal 同士の半荘で、同じ立場の打ち手が実際にリーチ・鳴きをした割合 [%, 場面数]
+  const RATE = { S: [[24, 292], [37, 258], [47, 232], [63, 208]], L: [[3, 76], [20, 113], [38, 56], [61, 62]] };
+  const norm = () => {
+    const V = q.V; if (V.length !== 'half' || V.round < 4) return '';
+    const g = Object.assign(Object.create(MJ.Game.prototype), { start: V.start, scores: V.scores }), rk = g.rank(), i = rk.indexOf(0), last = V.round >= 7, me = ['トップ目', '2着目', '3着目', 'ラス目'][i];
+    if (C(37)) { const far = !last && i === 0 && V.scores[0] - V.scores[rk[1]] >= 12000, [p, n] = far ? [14, 119] : RATE[last ? 'L' : 'S'][i]; return `目安：${last ? 'オーラス' : '南場'}の${me}${far ? '（2着と12000点以上の差）' : ''}がリーチできる場面で、実際にリーチしたのは${p}%です（Mortal同士の${n}場面。東場は51%）。`; }
+    if (q.call && last && i === 3 && V.scores[rk[2]] - V.scores[0] >= 4000) return '目安：オーラスで3着と4000点以上離れたラス目が、鳴ける場面で鳴いたのは5%です（Mortal同士の154場面。全体は16%）。';
+    return '';
+  };
   const talk = () => {
     const sim = Object.fromEntries([...rows, q.bi].map(n => [n, simStat(q, n)]).filter(x => x[1] && x[1].n >= 64)), d = coach(q, sim), bk = bookFor(q, d), chg = q.iv ? [] : (q.ifs || []).filter(y => typeof y === 'string' && /変わります/.test(y));
     const head = d.same ? (q.grade === 0 && d.ai !== d.bi && d.t !== 'none' && d.t !== 'win' ? `正解です。${d.head}` : d.head.replace(/^(?!正解)/, '正解です。')) : q.grade === 1 ? `ほぼ互角です。${d.head}` : d.head;
-    $('cEx').innerHTML = `<p class="hd">${head}</p>${d.same && d.ai !== d.bi ? `<p class="fine">次の候補${d.ai <= 36 ? 'の' + d.A : '「' + IDX(d.ai) + '」'}との比較です。</p>` : ''}<ul class="why">${[...d.why, ...whys(), ...chg].map(y => `<li>${y}</li>`).join('')}</ul>${!d.same && q.grade > 1 && d.next ? `<p class="nx"><b>次から</b>${d.next}</p>` : ''}${bk ? `<p class="bk"><b>${esc(bk.src)}</b>${bk.text}</p>` : ''}`;
+    $('cEx').innerHTML = `<p class="hd">${head}</p>${d.same && d.ai !== d.bi ? `<p class="fine">次の候補${d.ai <= 36 ? 'の' + d.A : '「' + IDX(d.ai) + '」'}との比較です。</p>` : ''}<ul class="why">${[...d.why, ...whys(), norm(), ...chg].filter(Boolean).map(y => `<li>${y}</li>`).join('')}</ul>${!d.same && q.grade > 1 && d.next ? `<p class="nx"><b>次から</b>${d.next}</p>` : ''}${bk ? `<p class="bk"><b>${esc(bk.src)}</b>${bk.text}</p>` : ''}`;
   };
   // ラス回避：推奨よりラス率がはっきり低い候補があれば知らせる（候補が多いので、誤差の基準は少し厳しくする）
   const last4 = () => {

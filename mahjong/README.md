@@ -25,7 +25,7 @@ Mortal 同士の自動対局と照合した結果（調整に使っていない3
 
 放銃の読み（`ronP()`）は、捨て牌・鳴き・見えている枚数などの特徴のロジスティック回帰。Mortal 同士の4935局・約3.6万局面で、相手の実際の待ち牌を正解にして学習した。配り直す相手の待ち（`readHands()`）と、計算の打ち手の守備（`SIMW`・`SIMR`）に使う。比べている2候補の差が誤差の範囲なら1600回まで増やす。
 
-書籍カード（`{"cards":[{"src","theme","when","text"}]}` の JSON）は、タイトルの「書籍カード」から端末に読み込む。同じ場所に `notes.json`（コミットしない）を置いてもよい。Mortal と差があり、論点（`theme`、`index.html` の `TH` のキー）と条件が合う時だけ1枚表示する。
+書籍カード（`{"cards":[{"src","theme","when","text"}],"points":[{"src","p","ch","t","text","theme"}]}` の JSON。`points` は「本の要点を読む」に出る一覧で、省ける）は、タイトルの「書籍カード」から端末に読み込む。同じ場所に `notes.json`（コミットしない）を置いてもよい。Mortal と差があり、論点（`theme`、`index.html` の `TH` のキー）と条件が合う時だけ1枚表示する。
 
 成績は `localStorage` の `mj.games` に1戦ずつ残す。
 
@@ -34,3 +34,5 @@ Mortal 同士の自動対局と照合した結果（調整に使っていない3
 - `mortal/encoder.js`, `encoder_bg.wasm` … [Mortal](https://github.com/Equim-chan/Mortal) の libriichi を WASM 化したもの。AGPL-3.0-or-later（`mortal/LICENSE.AGPL`）。生成手順は `mortal/build_browser_encoder.py`。これと組み合わせて配信するため、`mahjong/` 全体を AGPL-3.0-or-later で提供する
 - `mortal/ort*` … ONNX Runtime Web（MIT、`mortal/LICENSE.onnxruntime.MIT`）
 - 重み（別途取得）… [Mortal-S42](https://huggingface.co/haor/Mortal-S42) / [ONNX 版](https://huggingface.co/xzhe121/Mortal-S42-onnx)、Apache-2.0
+
+打牌の解説は、開いた時に局面を1か所ずつ書き換えて Mortal に聞き直し（`probes`）、推奨が変わるか評価値の差が半分以上縮んだ条件だけを理由として書く（`proven`）。手の中のつながりは、無関係な牌を替えた時の変化よりはっきり大きい時だけ認める。形から立てた見出しが聞き直しで否定された時は差し替え、理由が見つからなければそう書く（`explain`）。
